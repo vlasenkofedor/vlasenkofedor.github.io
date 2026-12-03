@@ -1,5 +1,5 @@
 <template>
-  <section class="intro-section px-3 px-md-5 pt-4 pt-md-5">
+  <header class="intro-section px-3 px-md-5 pt-4 pt-md-5">
     <div class="row align-items-center">
       <div class="col-12 col-md-3 intro-profile-col text-center text-md-start mb-3 mb-md-0">
         <div class="profile-pic">
@@ -36,7 +36,7 @@
         </div>
       </div>
     </div>
-  </section>
+  </header>
 </template>
 
 <script setup lang="ts">
@@ -50,9 +50,7 @@ const props = defineProps<{
   socialMediaInfo: SocialMediaItem[]
 }>()
 
-const profileImageUrl = computed(() => {
-  return new URL('../assets/images/fedor.png', import.meta.url).href
-})
+const profileImageUrl = computed(() => `/${props.introInfo.image}`)
 </script>
 
 <style scoped>

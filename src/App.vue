@@ -1,5 +1,5 @@
 <template>
-  <div class="main-page text-center" ref="pageRef">
+  <main class="main-page text-center" ref="pageRef">
     <div class="main-page-inner mx-auto text-start bg-white shadow-lg position-relative">
       <div v-if="isExportVisible" class="action-buttons">
         <button
@@ -61,7 +61,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -85,8 +85,6 @@ const isExporting = ref(false)
 const isShareAvailable = ref(false)
 
 const isExportVisible = computed(() => !isExporting.value)
-
-const pdfIconUrl = new URL('./assets/images/pdf.png', import.meta.url).href
 
 // Check Web Share API support after mount (SSR-safe, requires user gesture context)
 onMounted(() => {

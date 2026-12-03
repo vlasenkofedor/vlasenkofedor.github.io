@@ -1,0 +1,634 @@
+import { readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { jsPDF } from 'jspdf'
+import { render, resumeData } from '../dist-ssr/entry-server.js'
+
+const SITE_URL = 'https://vlasenkofedor.github.io/'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const rootDir = resolve(__dirname, '..')
+const distDir = resolve(rootDir, 'dist')
+const ssrDir = resolve(rootDir, 'dist-ssr')
+
+const LANGUAGE_CODES = {
+  Ukrainian: 'uk',
+  Russian: 'ru',
+  English: 'en',
+}
+
+/**
+ * Normalizes HTML description blocks (<br/> and leading bullets) into clean Markdown/text lines.
+ */
+function htmlDescriptionToLines(html) {
+  if (!html) return []
+  return html
+    .split(/<br\s*\/?>/gi)
+    .map((line) => line.replace(/<[^>]+>/g, '').trim())
+    .filter(Boolean)
+    .map((line) => (line.startsWith('•') ? `- ${line.slice(1).trim()}` : `- ${line}`))
+}
+
+/**
+ * Normalizes Unicode typography to WinAnsi-safe ASCII for jsPDF built-in Helvetica font.
+ */
+function sanitizePdfText(str) {
+  return String(str)
+    .replace(/[\u2014\u2013]/g, '-')
+    .replace(/\u2022/g, '-')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/\u00A0/g, ' ')
+}
+
+/**
+ * Builds Schema.org JSON-LD graph directly from resumeData so SEO metadata stays in sync.
+ */
+function buildJsonLd(data) {
+  const {
+    introInfo,
+    contactInfo,
+    socialMediaInfo,
+    summaryInfo,
+    experinceInfo,
+    educationInfo,
+    volunteerInfo,
+    skillInfo,
+    otherSkillInfo,
+    proSkillInfo,
+    languageInfo,
+  } = data
+
+  const nameParts = introInfo.name.trim().split(/\s+/)
+  const givenName = nameParts[0] || introInfo.name
+  const familyName = nameParts.slice(1).join(' ')
+  const locationParts = introInfo.location.split(',').map((s) => s.trim())
+  const addressLocality = locationParts[0] || introInfo.location
+
+  const emailItem = contactInfo.find((c) => c.link.startsWith('mailto:'))
+  const phoneItem = contactInfo.find((c) => c.link.startsWith('tel:'))
+  const telegramItem = contactInfo.find((c) => c.link.includes('t.me/'))
+
+  const sameAs = Array.from(
+    new Set([
+      ...socialMediaInfo.map((s) => s.link),
+      ...(telegramItem ? [telegramItem.link] : []),
+      ...volunteerInfo.map((v) => v.profileLink).filter((url) => url.includes('habr.com')),
+    ]),
+  )
+
+  const knowsAbout = Array.from(
+    new Set([
+      ...skillInfo.map((s) => s.name),
+      ...otherSkillInfo,
+      ...proSkillInfo,
+      ...experinceInfo.flatMap((exp) => exp.techs),
+    ]),
+  )
+
+  const currentRole = experinceInfo[0]
+  const imageUrl = new URL(introInfo.image, SITE_URL).href
+
+  const person = {
+    '@type': 'Person',
+    '@id': `${SITE_URL}#person`,
+    name: introInfo.name,
+    givenName,
+    ...(familyName ? { familyName } : {}),
+    jobTitle: introInfo.title,
+    description: summaryInfo,
+    url: SITE_URL,
+    image: {
+      '@type': 'ImageObject',
+      url: imageUrl,
+      width: 400,
+      height: 400,
+    },
+    ...(emailItem ? { email: emailItem.context } : {}),
+    ...(phoneItem ? { telephone: phoneItem.context } : {}),
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality,
+      addressCountry: 'UA',
+      addressRegion: addressLocality,
+    },
+    nationality: {
+      '@type': 'Country',
+      name: 'Ukraine',
+    },
+    sameAs,
+    ...(currentRole
+      ? {
+          worksFor: {
+            '@type': 'Organization',
+            name: currentRole.workAt,
+            url: currentRole.link,
+          },
+        }
+      : {}),
+    alumniOf: educationInfo.map((edu) => ({
+      '@type': 'EducationalOrganization',
+      name: edu.school,
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: edu.location.split(',')[0]?.trim() || edu.location,
+        addressCountry: 'UA',
+      },
+    })),
+    hasOccupation: {
+      '@type': 'Occupation',
+      name: currentRole ? `${currentRole.position} / ${introInfo.title}` : introInfo.title,
+      occupationLocation: {
+        '@type': 'Country',
+        name: 'Ukraine',
+      },
+      skills: knowsAbout.join(', '),
+    },
+    knowsAbout,
+    knowsLanguage: languageInfo.map((lang) => ({
+      '@type': 'Language',
+      name: lang.name,
+      ...(LANGUAGE_CODES[lang.name] ? { alternateName: LANGUAGE_CODES[lang.name] } : {}),
+    })),
+  }
+
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'ProfilePage',
+        '@id': `${SITE_URL}#webpage`,
+        url: SITE_URL,
+        name: `${introInfo.name} — ${introInfo.title} | Resume`,
+        description: summaryInfo,
+        isPartOf: { '@id': `${SITE_URL}#website` },
+        about: { '@id': `${SITE_URL}#person` },
+        mainEntity: { '@id': `${SITE_URL}#person` },
+        inLanguage: 'en-US',
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}#website`,
+        url: SITE_URL,
+        name: `${introInfo.name} Resume`,
+        publisher: { '@id': `${SITE_URL}#person` },
+        inLanguage: 'en-US',
+      },
+      person,
+    ],
+  }
+}
+
+/**
+ * Builds the shared Markdown resume body used by both /cv.md and /llms.txt.
+ */
+function buildMarkdownSections(data) {
+  const {
+    experinceInfo,
+    educationInfo,
+    skillInfo,
+    otherSkillInfo,
+    proSkillInfo,
+    languageInfo,
+    examples,
+    volunteerInfo,
+    interestInfo,
+  } = data
+
+  const lines = ['## Work Experience', '']
+
+  for (const exp of experinceInfo) {
+    lines.push(`### ${exp.position} — ${exp.workAt} (${exp.duration})`)
+    lines.push(`Company URL: ${exp.link}`)
+    lines.push('')
+    for (const bullet of htmlDescriptionToLines(exp.description)) {
+      lines.push(bullet)
+    }
+    if (exp.techs.length > 0) {
+      lines.push('')
+      lines.push(`**Technologies:** ${exp.techs.join(', ')}`)
+    }
+    lines.push('')
+  }
+
+  lines.push('## Education', '')
+  for (const edu of educationInfo) {
+    lines.push(`- **${edu.school}** (${edu.location}) — ${edu.title} (${edu.duration})`)
+  }
+  lines.push('')
+
+  lines.push('## Skills', '')
+  lines.push(`- **Technical:** ${skillInfo.map((s) => `${s.name} (${s.rate}%)`).join(', ')}`)
+  lines.push(`- **Others:** ${otherSkillInfo.join(', ')}`)
+  lines.push(`- **Professional:** ${proSkillInfo.join(', ')}`)
+  lines.push('')
+
+  lines.push('## Languages', '')
+  for (const lang of languageInfo) {
+    lines.push(`- ${lang.name}: ${lang.level}`)
+  }
+  lines.push('')
+
+  lines.push('## Code Examples', '')
+  for (const ex of examples) {
+    lines.push(`- [${ex.title}](${ex.link})`)
+  }
+  lines.push('')
+
+  lines.push('## Volunteer Experience', '')
+  for (const vol of volunteerInfo) {
+    lines.push(`- [${vol.title}](${vol.profileLink}) (${vol.duration})`)
+  }
+  lines.push('')
+
+  lines.push('## Interests', '')
+  for (const item of interestInfo) {
+    const label = item.link ? `[${item.name}](${item.link})` : item.name
+    lines.push(`- **${label}**: ${item.description}`)
+  }
+  lines.push('')
+
+  return lines
+}
+
+/**
+ * Generates clean English Markdown resume at /cv.md.
+ */
+function buildCvMd(data) {
+  const { introInfo, contactInfo, socialMediaInfo, summaryInfo } = data
+  return [
+    `# ${introInfo.name} — ${introInfo.title}`,
+    '',
+    `> ${summaryInfo}`,
+    '',
+    `- **Location:** ${introInfo.location}`,
+    `- **Website:** ${SITE_URL}`,
+    `- **Contacts:** ${contactInfo.map((c) => `${c.context} (${c.link})`).join(' | ')}`,
+    `- **Profiles:** ${socialMediaInfo.map((s) => `[${s.displayName}](${s.link})`).join(' | ')}`,
+    '',
+    ...buildMarkdownSections(data),
+  ].join('\n')
+}
+
+/**
+ * Generates LLM-friendly summary and alternative format links at /llms.txt.
+ */
+function buildLlmsTxt(data) {
+  const { introInfo, contactInfo, socialMediaInfo, summaryInfo } = data
+  return [
+    `# ${introInfo.name} — ${introInfo.title}`,
+    '',
+    `> ${summaryInfo}`,
+    '',
+    `- **Location:** ${introInfo.location}`,
+    `- **Website:** ${SITE_URL}`,
+    `- **Contacts:** ${contactInfo.map((c) => `${c.context} (${c.link})`).join(' | ')}`,
+    `- **Profiles:** ${socialMediaInfo.map((s) => `[${s.displayName}](${s.link})`).join(' | ')}`,
+    '',
+    '## Alternative Resume Formats',
+    '',
+    `- [HTML Resume](${SITE_URL})`,
+    `- [Markdown Resume (${SITE_URL}cv.md)](${SITE_URL}cv.md)`,
+    `- [Plain Text / ATS Resume (${SITE_URL}cv.txt)](${SITE_URL}cv.txt)`,
+    `- [PDF Resume (${SITE_URL}cv.pdf)](${SITE_URL}cv.pdf)`,
+    '',
+    ...buildMarkdownSections(data),
+  ].join('\n')
+}
+
+/**
+ * Generates clean ATS-friendly plain-text resume at /cv.txt.
+ */
+function buildCvTxt(data) {
+  const {
+    introInfo,
+    contactInfo,
+    socialMediaInfo,
+    summaryInfo,
+    experinceInfo,
+    educationInfo,
+    skillInfo,
+    otherSkillInfo,
+    proSkillInfo,
+    languageInfo,
+    examples,
+    volunteerInfo,
+    interestInfo,
+  } = data
+
+  const titleLine = `${introInfo.name} — ${introInfo.title}`
+  const lines = [
+    titleLine,
+    '='.repeat(titleLine.length),
+    `Location: ${introInfo.location}`,
+    `Website: ${SITE_URL}`,
+    `Contacts: ${contactInfo.map((c) => `${c.context} (${c.link})`).join(' | ')}`,
+    `Profiles: ${socialMediaInfo.map((s) => `${s.displayName}: ${s.link}`).join(' | ')}`,
+    '',
+    'SUMMARY',
+    '-------',
+    summaryInfo,
+    '',
+    'WORK EXPERIENCE',
+    '---------------',
+  ]
+
+  for (const exp of experinceInfo) {
+    lines.push(`${exp.position} — ${exp.workAt} (${exp.duration})`)
+    lines.push(`URL: ${exp.link}`)
+    for (const bullet of htmlDescriptionToLines(exp.description)) {
+      lines.push(bullet)
+    }
+    if (exp.techs.length > 0) {
+      lines.push(`Technologies: ${exp.techs.join(', ')}`)
+    }
+    lines.push('')
+  }
+
+  lines.push('EDUCATION', '---------')
+  for (const edu of educationInfo) {
+    lines.push(`${edu.school} (${edu.location}) — ${edu.title} (${edu.duration})`)
+  }
+  lines.push('')
+
+  lines.push('SKILLS', '------')
+  lines.push(`Technical: ${skillInfo.map((s) => `${s.name} (${s.rate}%)`).join(', ')}`)
+  lines.push(`Others: ${otherSkillInfo.join(', ')}`)
+  lines.push(`Professional: ${proSkillInfo.join(', ')}`)
+  lines.push('')
+
+  lines.push('LANGUAGES', '---------')
+  for (const lang of languageInfo) {
+    lines.push(`- ${lang.name}: ${lang.level}`)
+  }
+  lines.push('')
+
+  lines.push('CODE EXAMPLES', '-------------')
+  for (const ex of examples) {
+    lines.push(`- ${ex.title}: ${ex.link}`)
+  }
+  lines.push('')
+
+  lines.push('VOLUNTEER EXPERIENCE', '--------------------')
+  for (const vol of volunteerInfo) {
+    lines.push(`- ${vol.title} (${vol.duration}): ${vol.profileLink}`)
+  }
+  lines.push('')
+
+  lines.push('INTERESTS', '---------')
+  for (const item of interestInfo) {
+    const suffix = item.link ? ` (${item.link})` : ''
+    lines.push(`- ${item.name}: ${item.description}${suffix}`)
+  }
+  lines.push('')
+
+  return lines.join('\n')
+}
+
+/**
+ * Generates a multi-page-safe, text-selectable ATS PDF resume at /cv.pdf.
+ */
+function buildCvPdf(data) {
+  const {
+    introInfo,
+    contactInfo,
+    socialMediaInfo,
+    summaryInfo,
+    experinceInfo,
+    educationInfo,
+    skillInfo,
+    otherSkillInfo,
+    proSkillInfo,
+    languageInfo,
+    examples,
+    volunteerInfo,
+    interestInfo,
+  } = data
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  })
+
+  const keywords = Array.from(
+    new Set([
+      ...skillInfo.map((s) => s.name),
+      ...otherSkillInfo,
+      ...proSkillInfo,
+    ]),
+  ).join(', ')
+
+  doc.setProperties({
+    title: sanitizePdfText(`${introInfo.name} - ${introInfo.title} | Resume`),
+    subject: sanitizePdfText(`Curriculum Vitae of ${introInfo.name}`),
+    author: sanitizePdfText(introInfo.name),
+    keywords: sanitizePdfText(keywords),
+  })
+
+  const marginX = 16
+  const marginTop = 16
+  const marginBottom = 16
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const contentWidth = pageWidth - marginX * 2
+  let y = marginTop
+
+  const ensureSpace = (heightNeeded) => {
+    if (y + heightNeeded > pageHeight - marginBottom) {
+      doc.addPage()
+      y = marginTop
+    }
+  }
+
+  const writeWrapped = (text, opts = {}) => {
+    const {
+      fontSize = 10,
+      fontStyle = 'normal',
+      color = [25, 25, 28],
+      lineHeight = 4.6,
+      indent = 0,
+      gapAfter = 1.5,
+    } = opts
+
+    doc.setFont('helvetica', fontStyle)
+    doc.setFontSize(fontSize)
+    doc.setTextColor(...color)
+
+    const lines = doc.splitTextToSize(sanitizePdfText(text), contentWidth - indent)
+    for (const line of lines) {
+      ensureSpace(lineHeight)
+      doc.text(line, marginX + indent, y)
+      y += lineHeight
+    }
+    y += gapAfter
+  }
+
+  const writeSectionHeading = (title) => {
+    ensureSpace(11)
+    y += 2.5
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(11)
+    doc.setTextColor(35, 50, 62)
+    doc.text(sanitizePdfText(title.toUpperCase()), marginX, y)
+    y += 1.6
+    doc.setDrawColor(180, 190, 200)
+    doc.setLineWidth(0.35)
+    doc.line(marginX, y, pageWidth - marginX, y)
+    y += 4.5
+  }
+
+  // Header
+  writeWrapped(introInfo.name, { fontSize: 20, fontStyle: 'bold', color: [17, 17, 17], lineHeight: 7.5, gapAfter: 0.5 })
+  writeWrapped(`${introInfo.title} | ${introInfo.location}`, {
+    fontSize: 11.5,
+    fontStyle: 'bold',
+    color: [69, 90, 100],
+    lineHeight: 5.2,
+    gapAfter: 1.5,
+  })
+  writeWrapped(`Website: ${SITE_URL}`, { fontSize: 9.5, color: [55, 65, 81], lineHeight: 4.3, gapAfter: 0.5 })
+  writeWrapped(`Contacts: ${contactInfo.map((c) => c.context).join('  |  ')}`, {
+    fontSize: 9.5,
+    color: [55, 65, 81],
+    lineHeight: 4.3,
+    gapAfter: 0.5,
+  })
+  writeWrapped(`Profiles: ${socialMediaInfo.map((s) => s.link).join('  |  ')}`, {
+    fontSize: 9,
+    color: [55, 65, 81],
+    lineHeight: 4.2,
+    gapAfter: 2,
+  })
+
+  // Summary
+  writeSectionHeading('Summary')
+  writeWrapped(summaryInfo, { fontSize: 9.8, lineHeight: 4.6, gapAfter: 2 })
+
+  // Work Experience
+  writeSectionHeading('Work Experience')
+  for (const exp of experinceInfo) {
+    ensureSpace(14)
+    writeWrapped(`${exp.position} - ${exp.workAt} (${exp.duration})`, {
+      fontSize: 10.5,
+      fontStyle: 'bold',
+      color: [17, 17, 17],
+      lineHeight: 4.8,
+      gapAfter: 0.3,
+    })
+    writeWrapped(exp.link, { fontSize: 8.8, color: [69, 90, 100], lineHeight: 4, gapAfter: 1 })
+    for (const bullet of htmlDescriptionToLines(exp.description)) {
+      writeWrapped(bullet, { fontSize: 9.5, lineHeight: 4.4, indent: 2.5, gapAfter: 0.6 })
+    }
+    if (exp.techs.length > 0) {
+      writeWrapped(`Technologies: ${exp.techs.join(', ')}`, {
+        fontSize: 8.8,
+        fontStyle: 'italic',
+        color: [68, 68, 68],
+        lineHeight: 4.1,
+        indent: 2.5,
+        gapAfter: 2.5,
+      })
+    }
+  }
+
+  // Education
+  writeSectionHeading('Education')
+  for (const edu of educationInfo) {
+    writeWrapped(`${edu.school} (${edu.location})`, { fontSize: 10, fontStyle: 'bold', lineHeight: 4.5, gapAfter: 0.3 })
+    writeWrapped(`${edu.title} | ${edu.duration}`, { fontSize: 9.5, color: [68, 68, 68], lineHeight: 4.3, gapAfter: 2 })
+  }
+
+  // Skills
+  writeSectionHeading('Skills')
+  writeWrapped(`Technical: ${skillInfo.map((s) => `${s.name} (${s.rate}%)`).join(', ')}`, {
+    fontSize: 9.5,
+    lineHeight: 4.4,
+    gapAfter: 1,
+  })
+  writeWrapped(`Others: ${otherSkillInfo.join(', ')}`, { fontSize: 9.5, lineHeight: 4.4, gapAfter: 1 })
+  writeWrapped(`Professional: ${proSkillInfo.join(', ')}`, { fontSize: 9.5, lineHeight: 4.4, gapAfter: 2 })
+
+  // Languages
+  writeSectionHeading('Languages')
+  writeWrapped(languageInfo.map((l) => `${l.name} (${l.level})`).join('  |  '), {
+    fontSize: 9.5,
+    lineHeight: 4.4,
+    gapAfter: 2,
+  })
+
+  // Code Examples
+  writeSectionHeading('Code Examples')
+  for (const ex of examples) {
+    writeWrapped(`- ${ex.title}: ${ex.link}`, { fontSize: 9, lineHeight: 4.1, gapAfter: 0.5 })
+  }
+
+  // Volunteer Experience
+  writeSectionHeading('Volunteer Experience')
+  for (const vol of volunteerInfo) {
+    writeWrapped(`- ${vol.title} (${vol.duration}): ${vol.profileLink}`, {
+      fontSize: 9.2,
+      lineHeight: 4.2,
+      gapAfter: 0.6,
+    })
+  }
+
+  // Interests
+  writeSectionHeading('Interests')
+  for (const item of interestInfo) {
+    const suffix = item.link ? ` (${item.link})` : ''
+    writeWrapped(`- ${item.name}: ${item.description}${suffix}`, {
+      fontSize: 9.2,
+      lineHeight: 4.2,
+      gapAfter: 0.6,
+    })
+  }
+
+  return Buffer.from(doc.output('arraybuffer'))
+}
+
+async function run() {
+  try {
+    const appHtml = await render()
+    const indexPath = resolve(distDir, 'index.html')
+    let html = readFileSync(indexPath, 'utf8')
+
+    const appMountRegex = /<div id=["']?app["']?><\/div>/
+    if (!appMountRegex.test(html)) {
+      throw new Error('Could not find <div id="app"></div> placeholder in dist/index.html')
+    }
+    html = html.replace(appMountRegex, () => `<div id="app">${appHtml}</div>`)
+
+    const jsonLd = JSON.stringify(buildJsonLd(resumeData)).replace(/<\//g, '<\\/')
+    const jsonLdRegex = /<script type=["']?application\/ld\+json["']?[^>]*>[\s\S]*?<\/script>/
+    if (!jsonLdRegex.test(html)) {
+      throw new Error('Could not find JSON-LD script block in dist/index.html')
+    }
+    html = html.replace(jsonLdRegex, () => `<script type="application/ld+json">${jsonLd}</script>`)
+
+    writeFileSync(indexPath, html, 'utf8')
+
+    const llmsTxt = buildLlmsTxt(resumeData)
+    const cvMd = buildCvMd(resumeData)
+    const cvTxt = buildCvTxt(resumeData)
+    const cvPdf = buildCvPdf(resumeData)
+
+    writeFileSync(resolve(distDir, 'llms.txt'), llmsTxt, 'utf8')
+    writeFileSync(resolve(distDir, 'cv.md'), cvMd, 'utf8')
+    writeFileSync(resolve(distDir, 'cv.txt'), cvTxt, 'utf8')
+    writeFileSync(resolve(distDir, 'cv.pdf'), cvPdf)
+
+    console.log(
+      `[prerender] Built dist/index.html (${Buffer.byteLength(html, 'utf8')} B), dist/llms.txt (${Buffer.byteLength(llmsTxt, 'utf8')} B), dist/cv.md (${Buffer.byteLength(cvMd, 'utf8')} B), dist/cv.txt (${Buffer.byteLength(cvTxt, 'utf8')} B), dist/cv.pdf (${cvPdf.byteLength} B)`,
+    )
+  } finally {
+    rmSync(ssrDir, { recursive: true, force: true })
+  }
+}
+
+run().catch((err) => {
+  console.error('[prerender] Failed:', err)
+  process.exitCode = 1
+})
