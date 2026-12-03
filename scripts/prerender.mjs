@@ -17,6 +17,46 @@ const LANGUAGE_CODES = {
   English: 'en',
 }
 
+const MONTHS = {
+  Jan: '01',
+  Feb: '02',
+  Mar: '03',
+  Apr: '04',
+  May: '05',
+  Jun: '06',
+  Jul: '07',
+  Aug: '08',
+  Sep: '09',
+  Oct: '10',
+  Nov: '11',
+  Dec: '12',
+}
+
+const NETWORK_NAMES = {
+  codewars: 'Codewars',
+  linkedin: 'LinkedIn',
+  github: 'GitHub',
+}
+
+function parseResumeDate(part) {
+  const trimmed = part.trim()
+  if (/^\d{4}$/.test(trimmed)) return trimmed
+  const match = trimmed.match(/^([A-Za-z]{3})\s+(\d{4})$/)
+  if (match && MONTHS[match[1]]) return `${match[2]}-${MONTHS[match[1]]}`
+  return trimmed
+}
+
+function parseDurationRange(duration) {
+  const parts = duration.split(/\s*[–-]\s*/)
+  const startDate = parts[0] ? parseResumeDate(parts[0]) : undefined
+  const rawEnd = parts[1]?.trim()
+  const endDate = rawEnd && !/^present$/i.test(rawEnd) ? parseResumeDate(rawEnd) : undefined
+  return {
+    ...(startDate ? { startDate } : {}),
+    ...(endDate ? { endDate } : {}),
+  }
+}
+
 /**
  * Normalizes HTML description blocks (<br/> and leading bullets) into clean Markdown/text lines.
  */
@@ -289,12 +329,129 @@ function buildLlmsTxt(data) {
     '## Alternative Resume Formats',
     '',
     `- [HTML Resume](${SITE_URL})`,
-    `- [Markdown Resume (${SITE_URL}cv.md)](${SITE_URL}cv.md)`,
+    `- [JSON Resume (${SITE_URL}resume.json)](${SITE_URL}resume.json)`,
+    `- [Markdown Resume (${SITE_URL}resume.md)](${SITE_URL}resume.md)`,
+    `- [Markdown Resume Alias (${SITE_URL}cv.md)](${SITE_URL}cv.md)`,
     `- [Plain Text / ATS Resume (${SITE_URL}cv.txt)](${SITE_URL}cv.txt)`,
-    `- [PDF Resume (${SITE_URL}cv.pdf)](${SITE_URL}cv.pdf)`,
+    `- [PDF Resume (${SITE_URL}resume.pdf)](${SITE_URL}resume.pdf)`,
+    `- [PDF Resume Alias (${SITE_URL}cv.pdf)](${SITE_URL}cv.pdf)`,
     '',
     ...buildMarkdownSections(data),
   ].join('\n')
+}
+
+/**
+ * Generates a standard JSON Resume (v1.0.0) document at /resume.json.
+ */
+function buildResumeJson(data) {
+  const {
+    introInfo,
+    contactInfo,
+    socialMediaInfo,
+    summaryInfo,
+    experinceInfo,
+    educationInfo,
+    skillInfo,
+    otherSkillInfo,
+    proSkillInfo,
+    languageInfo,
+    examples,
+    volunteerInfo,
+    interestInfo,
+  } = data
+
+  const emailItem = contactInfo.find((c) => c.link.startsWith('mailto:'))
+  const phoneItem = contactInfo.find((c) => c.link.startsWith('tel:'))
+  const telegramItem = contactInfo.find((c) => c.link.includes('t.me/'))
+  const city = introInfo.location.split(',')[0]?.trim() || introInfo.location
+
+  const profiles = socialMediaInfo.map((s) => {
+    const slug = s.displayName.split('/')[0]?.toLowerCase() || ''
+    return {
+      network: NETWORK_NAMES[slug] || slug,
+      username: s.username,
+      url: s.link,
+    }
+  })
+
+  if (telegramItem) {
+    profiles.push({
+      network: 'Telegram',
+      username: telegramItem.context.replace(/^@/, ''),
+      url: telegramItem.link,
+    })
+  }
+
+  return {
+    $schema: 'https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json',
+    basics: {
+      name: introInfo.name,
+      label: introInfo.title,
+      image: new URL(introInfo.image, SITE_URL).href,
+      ...(emailItem ? { email: emailItem.context } : {}),
+      ...(phoneItem ? { phone: phoneItem.context } : {}),
+      url: SITE_URL,
+      summary: summaryInfo,
+      location: {
+        city,
+        countryCode: 'UA',
+      },
+      profiles,
+    },
+    work: experinceInfo.map((exp) => {
+      const highlights = htmlDescriptionToLines(exp.description).map((line) =>
+        line.replace(/^- /, ''),
+      )
+      return {
+        name: exp.workAt,
+        position: exp.position,
+        url: exp.link,
+        ...parseDurationRange(exp.duration),
+        summary: highlights[0] || '',
+        highlights,
+        keywords: exp.techs,
+      }
+    }),
+    volunteer: volunteerInfo.map((vol) => ({
+      organization: vol.title,
+      position: 'Community Contributor',
+      url: vol.profileLink,
+      ...parseDurationRange(vol.duration),
+    })),
+    education: educationInfo.map((edu) => ({
+      institution: edu.school,
+      area: edu.title,
+      location: edu.location,
+      ...parseDurationRange(edu.duration),
+    })),
+    skills: [
+      {
+        name: 'Technical',
+        keywords: skillInfo.map((s) => `${s.name} (${s.rate}%)`),
+      },
+      {
+        name: 'Infrastructure & Tools',
+        keywords: otherSkillInfo,
+      },
+      {
+        name: 'Leadership & Management',
+        keywords: proSkillInfo,
+      },
+    ],
+    languages: languageInfo.map((lang) => ({
+      language: lang.name,
+      fluency: lang.level,
+    })),
+    interests: interestInfo.map((item) => ({
+      name: item.name,
+      keywords: [item.description],
+      ...(item.link ? { url: item.link } : {}),
+    })),
+    projects: examples.map((ex) => ({
+      name: ex.title,
+      url: ex.link,
+    })),
+  }
 }
 
 /**
@@ -614,14 +771,18 @@ async function run() {
     const cvMd = buildCvMd(resumeData)
     const cvTxt = buildCvTxt(resumeData)
     const cvPdf = buildCvPdf(resumeData)
+    const resumeJson = JSON.stringify(buildResumeJson(resumeData), null, 2) + '\n'
 
     writeFileSync(resolve(distDir, 'llms.txt'), llmsTxt, 'utf8')
     writeFileSync(resolve(distDir, 'cv.md'), cvMd, 'utf8')
+    writeFileSync(resolve(distDir, 'resume.md'), cvMd, 'utf8')
     writeFileSync(resolve(distDir, 'cv.txt'), cvTxt, 'utf8')
     writeFileSync(resolve(distDir, 'cv.pdf'), cvPdf)
+    writeFileSync(resolve(distDir, 'resume.pdf'), cvPdf)
+    writeFileSync(resolve(distDir, 'resume.json'), resumeJson, 'utf8')
 
     console.log(
-      `[prerender] Built dist/index.html (${Buffer.byteLength(html, 'utf8')} B), dist/llms.txt (${Buffer.byteLength(llmsTxt, 'utf8')} B), dist/cv.md (${Buffer.byteLength(cvMd, 'utf8')} B), dist/cv.txt (${Buffer.byteLength(cvTxt, 'utf8')} B), dist/cv.pdf (${cvPdf.byteLength} B)`,
+      `[prerender] Built dist/index.html (${Buffer.byteLength(html, 'utf8')} B), dist/llms.txt (${Buffer.byteLength(llmsTxt, 'utf8')} B), dist/resume.json (${Buffer.byteLength(resumeJson, 'utf8')} B), dist/cv.md & resume.md (${Buffer.byteLength(cvMd, 'utf8')} B), dist/cv.txt (${Buffer.byteLength(cvTxt, 'utf8')} B), dist/cv.pdf & resume.pdf (${cvPdf.byteLength} B)`,
     )
   } finally {
     rmSync(ssrDir, { recursive: true, force: true })
