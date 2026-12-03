@@ -31,6 +31,12 @@
       <div class="p-5">
         <div class="row">
           <div class="col-12">
+            <Availability :availability-info="data.availabilityInfo" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col-12">
             <Summary :summary-info="data.summaryInfo" />
           </div>
         </div>
@@ -68,6 +74,7 @@
 import { ref, computed, onMounted, nextTick } from 'vue'
 
 import Intro from '@/components/Intro.vue'
+import Availability from '@/components/Availability.vue'
 import Summary from '@/components/Summary.vue'
 import Education from '@/components/Education.vue'
 import Experience from '@/components/Experience.vue'
@@ -97,7 +104,7 @@ onMounted(() => {
 async function shareResume(): Promise<void> {
   try {
     await navigator.share({
-      title: 'Fedor Vlasenko — CTO & Tech Lead',
+      title: 'Fedor Vlasenko — Senior Software Engineer | Software Architect | CTO',
       text: 'Resume of Fedor Vlasenko',
       url: window.location.href,
     })

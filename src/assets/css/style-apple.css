@@ -37,6 +37,11 @@
 /* ─── Base ───────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 body {
   background-color: #f5f5f7;
   background-image: 
@@ -132,18 +137,42 @@ body {
 }
 
 .intro-title2 {
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 600;
   color: #455a64;
-  margin-top: 4px;
+  margin-top: 6px;
   margin-bottom: 20px;
   display: block;
   max-height: none;
+  line-height: 1.35;
   letter-spacing: -0.01em;
+  overflow-wrap: break-word;
 }
 
 .color1 { color: #000000; }
 .bold   { font-weight: 700; }
+
+/* ─── Global Icon Styles (unscoped for PurgeCSS) ────────────── */
+.app-icon {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex-shrink: 0;
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.contact-icon {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+  color: #111111;
+  flex-shrink: 0;
+}
 
 /* ─── Contact & Social lists ────────────────────────────────── */
 .intro-list-contact,
@@ -256,6 +285,9 @@ li.timeline-item::before {
   border: 1px solid #d0d5dd;
   letter-spacing: 0.01em;
   box-shadow: none;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
 }
 
 /* ─── Skill progress bars ────────────────────────────────────── */
@@ -293,7 +325,7 @@ li.timeline-item::before {
 }
 
 /* ─── Mobile & Tablet Responsive Tweaks ─────────────────────── */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .main-page {
     padding: 0;
   }
@@ -303,48 +335,83 @@ li.timeline-item::before {
     box-shadow: none;
   }
 
+  .intro-section {
+    padding-top: 28px !important;
+    padding-bottom: 8px;
+  }
+
   /* Optimize inner container padding for mobile screen width */
   .p-5 {
     padding: 1.25rem 1rem !important;
   }
 
+  .p-5 section.mb-5 {
+    margin-bottom: 2rem !important;
+  }
+
   .profile-pic {
-    width: 140px;
-    height: 140px;
-    margin-top: 10px;
+    width: 136px;
+    height: 136px;
+    margin-top: 4px;
   }
 
   .intro-title1 {
-    font-size: 30px;
+    font-size: 28px;
     text-align: center;
-    margin-top: 12px;
+    margin-top: 10px;
+    margin-bottom: 6px;
+    line-height: 1.15;
   }
 
   .intro-title2 {
-    font-size: 17px;
+    font-size: 15.5px;
+    line-height: 1.4;
     text-align: center;
-    margin-bottom: 16px;
+    margin-top: 4px;
+    margin-bottom: 18px;
+    padding: 0 4px;
   }
 
   .intro-contacts-wrapper {
     width: 100%;
-    margin-top: 8px;
+    margin-top: 4px;
+    gap: 6px !important;
+    padding: 14px 16px;
+    background: var(--color-badge-bg);
+    border: 1px solid #e4e7ec;
+    border-radius: var(--radius-md);
   }
 
   .intro-list-contact,
   .intro-list-social {
+    width: 100%;
     text-align: left;
     margin-top: 0;
+    margin-left: 0 !important;
   }
 
   .intro-list-contact li,
   .intro-list-social li {
-    margin-bottom: 8px;
+    margin-bottom: 6px;
+  }
+
+  .intro-list-social li:last-child {
+    margin-bottom: 0;
   }
 
   .text-link {
     font-size: 14.5px;
+    line-height: 1.4;
+    padding: 3px 0;
+    overflow-wrap: anywhere;
     word-break: break-word;
+  }
+
+  .contact-icon {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
   }
 
   /* Timeline adjustments for mobile */
@@ -358,8 +425,22 @@ li.timeline-item::before {
   }
 
   li.timeline-item {
-    padding: 16px 16px;
+    padding: 16px;
     margin-top: 12px;
+  }
+
+  li.timeline-item .h5 {
+    font-size: 17.5px;
+  }
+
+  li.timeline-item p.mt-2 {
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+
+  .mb-5 > p {
+    font-size: 15px;
+    line-height: 1.6;
   }
 
   /* Compact tech tags on mobile */
@@ -370,12 +451,21 @@ li.timeline-item::before {
   .badge.bg-secondary {
     font-size: 12px;
     padding: 4px 10px !important;
+    border-radius: 12px;
+  }
+
+  .right-list-item {
+    font-size: 14.5px;
+    padding: 5px 0;
+    line-height: 1.45;
+    overflow-wrap: break-word;
   }
 
   .section-title,
   .section-title-small {
     font-size: 12px;
-    margin-top: 16px;
+    margin-top: 8px;
+    margin-bottom: 12px;
   }
 }
 
@@ -386,11 +476,19 @@ li.timeline-item::before {
   }
 
   .intro-title1 {
-    font-size: 26px;
+    font-size: 25px;
+  }
+
+  .intro-title2 {
+    font-size: 14.5px;
   }
 
   .p-5 {
-    padding: 1rem 0.75rem !important;
+    padding: 1rem 0.875rem !important;
+  }
+
+  .intro-contacts-wrapper {
+    padding: 12px 14px;
   }
 }
 
@@ -478,4 +576,109 @@ li.timeline-item .bold {
   color: #111111;
   line-height: 1.65;
   font-weight: 400;
+}
+
+/* ─── Availability card ─────────────────────────────────────── */
+.availability-card {
+  background: var(--color-badge-bg);
+  border: 1px solid #d0d5dd;
+  border-radius: var(--radius-md);
+  padding: 18px 22px;
+}
+
+.availability-list {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.availability-row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.availability-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #455a64;
+  margin: 0;
+}
+
+.availability-value {
+  margin: 0;
+  color: #111111;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.availability-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+  flex-shrink: 0;
+}
+
+@media (max-width: 767.98px) {
+  .availability-card {
+    padding: 14px 16px;
+  }
+
+  .availability-list {
+    gap: 10px;
+  }
+
+  .availability-row {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e4e7ec;
+    font-size: 14.5px;
+  }
+
+  .availability-row:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .availability-value {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ─── Skill level rows ──────────────────────────────────────── */
+.skill-row {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid #eef0f3 !important;
+}
+
+.skill-row:last-child {
+  border-bottom: none !important;
+}
+
+.skill-name {
+  font-weight: 500;
+  color: #111111;
+}
+
+.skill-level {
+  background-color: #f0f2f5;
+  color: #111111;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid #d0d5dd;
+  white-space: nowrap;
 }

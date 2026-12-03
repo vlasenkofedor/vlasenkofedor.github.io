@@ -88,6 +88,7 @@ function sanitizePdfText(str) {
 function buildJsonLd(data) {
   const {
     introInfo,
+    availabilityInfo,
     contactInfo,
     socialMediaInfo,
     summaryInfo,
@@ -191,6 +192,10 @@ function buildJsonLd(data) {
       name: lang.name,
       ...(LANGUAGE_CODES[lang.name] ? { alternateName: LANGUAGE_CODES[lang.name] } : {}),
     })),
+    seeks: {
+      '@type': 'Demand',
+      description: availabilityInfo.map((a) => `${a.label}: ${a.value}`).join(' | '),
+    },
   }
 
   return {
@@ -225,6 +230,7 @@ function buildJsonLd(data) {
  */
 function buildMarkdownSections(data) {
   const {
+    availabilityInfo,
     experinceInfo,
     educationInfo,
     skillInfo,
@@ -236,7 +242,11 @@ function buildMarkdownSections(data) {
     interestInfo,
   } = data
 
-  const lines = ['## Work Experience', '']
+  const lines = ['## Availability', '']
+  for (const item of availabilityInfo) {
+    lines.push(`- **${item.label}:** ${item.value}`)
+  }
+  lines.push('', '## Work Experience', '')
 
   for (const exp of experinceInfo) {
     lines.push(`### ${exp.position} — ${exp.workAt} (${exp.duration})`)
@@ -259,7 +269,7 @@ function buildMarkdownSections(data) {
   lines.push('')
 
   lines.push('## Skills', '')
-  lines.push(`- **Technical:** ${skillInfo.map((s) => `${s.name} (${s.rate}%)`).join(', ')}`)
+  lines.push(`- **Technical:** ${skillInfo.map((s) => `${s.name} (${s.level})`).join(', ')}`)
   lines.push(`- **Others:** ${otherSkillInfo.join(', ')}`)
   lines.push(`- **Professional:** ${proSkillInfo.join(', ')}`)
   lines.push('')
@@ -346,6 +356,7 @@ function buildLlmsTxt(data) {
 function buildResumeJson(data) {
   const {
     introInfo,
+    availabilityInfo,
     contactInfo,
     socialMediaInfo,
     summaryInfo,
@@ -427,7 +438,7 @@ function buildResumeJson(data) {
     skills: [
       {
         name: 'Technical',
-        keywords: skillInfo.map((s) => `${s.name} (${s.rate}%)`),
+        keywords: skillInfo.map((s) => `${s.name} (${s.level})`),
       },
       {
         name: 'Infrastructure & Tools',
@@ -451,6 +462,9 @@ function buildResumeJson(data) {
       name: ex.title,
       url: ex.link,
     })),
+    meta: {
+      availability: Object.fromEntries(availabilityInfo.map((item) => [item.label, item.value])),
+    },
   }
 }
 
@@ -460,6 +474,7 @@ function buildResumeJson(data) {
 function buildCvTxt(data) {
   const {
     introInfo,
+    availabilityInfo,
     contactInfo,
     socialMediaInfo,
     summaryInfo,
@@ -482,6 +497,10 @@ function buildCvTxt(data) {
     `Website: ${SITE_URL}`,
     `Contacts: ${contactInfo.map((c) => `${c.context} (${c.link})`).join(' | ')}`,
     `Profiles: ${socialMediaInfo.map((s) => `${s.displayName}: ${s.link}`).join(' | ')}`,
+    '',
+    'AVAILABILITY',
+    '------------',
+    ...availabilityInfo.map((item) => `${item.label}: ${item.value}`),
     '',
     'SUMMARY',
     '-------',
@@ -510,7 +529,7 @@ function buildCvTxt(data) {
   lines.push('')
 
   lines.push('SKILLS', '------')
-  lines.push(`Technical: ${skillInfo.map((s) => `${s.name} (${s.rate}%)`).join(', ')}`)
+  lines.push(`Technical: ${skillInfo.map((s) => `${s.name} (${s.level})`).join(', ')}`)
   lines.push(`Others: ${otherSkillInfo.join(', ')}`)
   lines.push(`Professional: ${proSkillInfo.join(', ')}`)
   lines.push('')
@@ -549,6 +568,7 @@ function buildCvTxt(data) {
 function buildCvPdf(data) {
   const {
     introInfo,
+    availabilityInfo,
     contactInfo,
     socialMediaInfo,
     summaryInfo,
@@ -664,6 +684,12 @@ function buildCvPdf(data) {
   writeSectionHeading('Summary')
   writeWrapped(summaryInfo, { fontSize: 9.8, lineHeight: 4.6, gapAfter: 2 })
 
+  // Availability
+  writeSectionHeading('Availability')
+  for (const item of availabilityInfo) {
+    writeWrapped(`${item.label}: ${item.value}`, { fontSize: 9.3, lineHeight: 4.3, gapAfter: 0.6 })
+  }
+
   // Work Experience
   writeSectionHeading('Work Experience')
   for (const exp of experinceInfo) {
@@ -700,7 +726,7 @@ function buildCvPdf(data) {
 
   // Skills
   writeSectionHeading('Skills')
-  writeWrapped(`Technical: ${skillInfo.map((s) => `${s.name} (${s.rate}%)`).join(', ')}`, {
+  writeWrapped(`Technical: ${skillInfo.map((s) => `${s.name} (${s.level})`).join(', ')}`, {
     fontSize: 9.5,
     lineHeight: 4.4,
     gapAfter: 1,

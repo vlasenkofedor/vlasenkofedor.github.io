@@ -5,18 +5,13 @@
       <div class="mb-3">
         <b>Technical</b>
         <ul class="right-list mt-1">
-          <li v-for="(skill, index) in skillInfo" :key="index" class="right-list-item mb-2">
-            <span>{{ skill.name }}</span>
-            <div class="progress skill-progress" style="background-color: #c0c0c0;">
-              <div
-                class="progress-bar"
-                role="progressbar"
-                :style="`width: ${skill.rate}%`"
-                :aria-valuenow="skill.rate"
-                aria-valuemin="0"
-                aria-valuemax="100"
-              />
-            </div>
+          <li
+            v-for="(skill, index) in skillInfo"
+            :key="index"
+            class="right-list-item skill-row d-flex justify-content-between align-items-center mb-2"
+          >
+            <span class="skill-name">{{ skill.name }}</span>
+            <span class="skill-level">{{ skill.level }}</span>
           </li>
         </ul>
       </div>

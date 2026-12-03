@@ -48,9 +48,14 @@ export interface ExampleItem {
   link: string
 }
 
+export interface AvailabilityItem {
+  label: string
+  value: string
+}
+
 export interface SkillItem {
   name: string
-  rate: number
+  level: string
 }
 
 export interface LanguageItem {
@@ -67,6 +72,7 @@ export interface InterestItem {
 
 export interface ResumeData {
   introInfo: IntroInfo
+  availabilityInfo: AvailabilityItem[]
   socialMediaInfo: SocialMediaItem[]
   contactInfo: ContactItem[]
   summaryInfo: string

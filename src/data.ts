@@ -1,5 +1,6 @@
 import type {
   IntroInfo,
+  AvailabilityItem,
   SocialMediaItem,
   ContactItem,
   ExperienceItem,
@@ -14,11 +15,29 @@ import type {
 
 const introInfo: IntroInfo = {
   name: "Fedor Vlasenko",
-  title: "CTO & Tech Lead",
+  title: "Senior Software Engineer | Software Architect | CTO",
   location: "Kyiv, Ukraine",
   description: "",
   image: "fedor.png",
 };
+
+const availabilityInfo: AvailabilityItem[] = [
+  { label: "Status", value: "Available immediately for remote work" },
+  { label: "Location", value: "Kyiv, Ukraine (UTC+2 / UTC+3)" },
+  { label: "Work format", value: "Remote, full-time, part-time, contract, freelance" },
+  {
+    label: "Roles",
+    value:
+      "Senior Backend Engineer, Software Architect, Technical Lead, AI Integration Engineer, Blockchain Engineer",
+  },
+  { label: "Communication", value: "Asynchronous and written communication preferred" },
+  { label: "Payment options", value: "Payoneer, USDT, or other mutually agreed methods" },
+  {
+    label: "Open to",
+    value:
+      "Short-term projects, technical consulting, code audits, complex bug fixing, and long-term cooperation",
+  },
+];
 
 const socialMediaInfo: SocialMediaItem[] = [
   {
@@ -63,7 +82,7 @@ const contactInfo: ContactItem[] = [
 ];
 
 const summaryInfo =
-  "CTO and Engineering Leader with 10+ years of experience building scalable backend architectures, high-load microservices, and web platforms using JavaScript, TypeScript, PHP, Go, and Rust. Passionate about system design, real-time media processing, blockchain tech, and applied AI systems. Extensive hands-on experience fine-tuning small language models (SLMs), building local LLM-powered static code analysis pipelines (synthetic analyzers, code property & dependency graphs), and orchestrating agentic workflows (OpenCode, Google Antigravity) across local and cloud environments. Software engineering has been both my profession and lifelong passion for over 20 years.";
+  "Senior Software Engineer, Software Architect, and CTO with 12+ years of professional software engineering experience building scalable backend architectures, high-load microservices, and web platforms using JavaScript, TypeScript, PHP, Go, and Rust. Passionate about system design, real-time media processing, blockchain tech, and applied AI systems. Extensive hands-on experience fine-tuning small language models (SLMs), building local LLM-powered static code analysis pipelines (synthetic analyzers, code property & dependency graphs), and orchestrating agentic workflows (OpenCode, Google Antigravity) across local and cloud environments. Software engineering has been both my profession and lifelong passion for over 20 years.";
 
 const experinceInfo: ExperienceItem[] = [
   {
@@ -242,10 +261,10 @@ const examples: ExampleItem[] = [
 ];
 
 const skillInfo: SkillItem[] = [
-  { name: "JavaScript / TypeScript", rate: 99 },
-  { name: "PHP", rate: 85 },
-  { name: "Go", rate: 60 },
-  { name: "Rust", rate: 45 },
+  { name: "JavaScript / TypeScript", level: "Expert" },
+  { name: "PHP", level: "Advanced" },
+  { name: "Go", level: "Intermediate" },
+  { name: "Rust", level: "Intermediate" },
 ];
 
 const otherSkillInfo: string[] = [
@@ -270,7 +289,7 @@ const proSkillInfo: string[] = [
 ];
 
 const languageInfo: LanguageItem[] = [
-  { name: "English", rate: 2, level: "Intermediate" },
+  { name: "English", rate: 3, level: "Written: Intermediate+ (Technical / Async), Spoken: Intermediate" },
   { name: "Ukrainian", rate: 5, level: "Native" },
   { name: "Russian", rate: 5, level: "Native" },
 ];
@@ -290,6 +309,7 @@ const interestInfo: InterestItem[] = [
 
 const resumeData: ResumeData = {
   introInfo,
+  availabilityInfo,
   socialMediaInfo,
   contactInfo,
   summaryInfo,
