@@ -289,7 +289,7 @@ const proSkillInfo: string[] = [
 ];
 
 const languageInfo: LanguageItem[] = [
-  { name: "English", rate: 3, level: "Written: Intermediate+ (Technical / Async), Spoken: Intermediate" },
+  { name: "English", rate: 3, level: "Reading technical documentation & async written communication" },
   { name: "Ukrainian", rate: 5, level: "Native" },
   { name: "Russian", rate: 5, level: "Native" },
 ];
