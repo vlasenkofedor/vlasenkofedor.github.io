@@ -92,6 +92,7 @@ function buildJsonLd(data) {
     contactInfo,
     socialMediaInfo,
     summaryInfo,
+    featuredProjects = [],
     experinceInfo,
     educationInfo,
     volunteerInfo,
@@ -124,6 +125,7 @@ function buildJsonLd(data) {
       ...skillInfo.map((s) => s.name),
       ...otherSkillInfo,
       ...proSkillInfo,
+      ...featuredProjects.flatMap((p) => p.techs),
       ...experinceInfo.flatMap((exp) => exp.techs),
     ]),
   )
@@ -231,6 +233,7 @@ function buildJsonLd(data) {
 function buildMarkdownSections(data) {
   const {
     availabilityInfo,
+    featuredProjects = [],
     experinceInfo,
     educationInfo,
     skillInfo,
@@ -246,6 +249,38 @@ function buildMarkdownSections(data) {
   for (const item of availabilityInfo) {
     lines.push(`- **${item.label}:** ${item.value}`)
   }
+
+  if (featuredProjects.length > 0) {
+    lines.push('', '## Featured End-to-End Projects', '')
+    for (const project of featuredProjects) {
+      lines.push(`### ${project.name} — ${project.subtitle} (${project.badge})`)
+      const linkParts = [
+        `[${project.primaryLinkLabel}](${project.primaryLink})`,
+        ...(project.secondaryLinks || []).map((s) => `[${s.label}](${s.url})`),
+      ]
+      lines.push(`Links: ${linkParts.join(' | ')}`)
+      lines.push('')
+      lines.push(project.summary)
+      if (project.metrics.length > 0) {
+        lines.push('')
+        lines.push(`**Key Metrics:** ${project.metrics.join(' · ')}`)
+      }
+      lines.push('')
+      for (const h of project.highlights) {
+        lines.push(`- ${h}`)
+      }
+      if (project.scopeNote) {
+        lines.push('')
+        lines.push(`*${project.scopeNote}*`)
+      }
+      if (project.techs.length > 0) {
+        lines.push('')
+        lines.push(`**Technologies:** ${project.techs.join(', ')}`)
+      }
+      lines.push('')
+    }
+  }
+
   lines.push('', '## Work Experience', '')
 
   for (const exp of experinceInfo) {
@@ -360,6 +395,7 @@ function buildResumeJson(data) {
     contactInfo,
     socialMediaInfo,
     summaryInfo,
+    featuredProjects = [],
     experinceInfo,
     educationInfo,
     skillInfo,
@@ -458,10 +494,19 @@ function buildResumeJson(data) {
       keywords: [item.description],
       ...(item.link ? { url: item.link } : {}),
     })),
-    projects: examples.map((ex) => ({
-      name: ex.title,
-      url: ex.link,
-    })),
+    projects: [
+      ...featuredProjects.map((project) => ({
+        name: `${project.name} — ${project.subtitle}`,
+        description: project.summary,
+        highlights: project.highlights,
+        keywords: project.techs,
+        url: project.primaryLink,
+      })),
+      ...examples.map((ex) => ({
+        name: ex.title,
+        url: ex.link,
+      })),
+    ],
     meta: {
       availability: Object.fromEntries(availabilityInfo.map((item) => [item.label, item.value])),
     },
@@ -478,6 +523,7 @@ function buildCvTxt(data) {
     contactInfo,
     socialMediaInfo,
     summaryInfo,
+    featuredProjects = [],
     experinceInfo,
     educationInfo,
     skillInfo,
@@ -506,9 +552,34 @@ function buildCvTxt(data) {
     '-------',
     summaryInfo,
     '',
-    'WORK EXPERIENCE',
-    '---------------',
   ]
+
+  if (featuredProjects.length > 0) {
+    lines.push('FEATURED END-TO-END PROJECTS', '----------------------------')
+    for (const project of featuredProjects) {
+      lines.push(`${project.name} — ${project.subtitle} (${project.badge})`)
+      lines.push(`URL: ${project.primaryLink}`)
+      for (const sec of project.secondaryLinks || []) {
+        lines.push(`${sec.label}: ${sec.url}`)
+      }
+      lines.push(project.summary)
+      if (project.metrics.length > 0) {
+        lines.push(`Metrics: ${project.metrics.join(' | ')}`)
+      }
+      for (const h of project.highlights) {
+        lines.push(`- ${h}`)
+      }
+      if (project.scopeNote) {
+        lines.push(project.scopeNote)
+      }
+      if (project.techs.length > 0) {
+        lines.push(`Technologies: ${project.techs.join(', ')}`)
+      }
+      lines.push('')
+    }
+  }
+
+  lines.push('WORK EXPERIENCE', '---------------')
 
   for (const exp of experinceInfo) {
     lines.push(`${exp.position} — ${exp.workAt} (${exp.duration})`)
@@ -572,6 +643,7 @@ function buildCvPdf(data) {
     contactInfo,
     socialMediaInfo,
     summaryInfo,
+    featuredProjects = [],
     experinceInfo,
     educationInfo,
     skillInfo,
@@ -643,6 +715,26 @@ function buildCvPdf(data) {
     y += gapAfter
   }
 
+  const writeLink = (label, url, opts = {}) => {
+    const {
+      fontSize = 8.8,
+      color = [0, 91, 181],
+      lineHeight = 4,
+      indent = 0,
+      gapAfter = 0.8,
+    } = opts
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(fontSize)
+    doc.setTextColor(...color)
+    const text = sanitizePdfText(label)
+    ensureSpace(lineHeight)
+    const x = marginX + indent
+    doc.text(text, x, y)
+    const textWidth = Math.min(doc.getTextWidth(text), contentWidth - indent)
+    doc.link(x, y - fontSize * 0.32, textWidth, lineHeight, { url })
+    y += lineHeight + gapAfter
+  }
+
   const writeSectionHeading = (title) => {
     ensureSpace(11)
     y += 2.5
@@ -688,6 +780,83 @@ function buildCvPdf(data) {
   writeSectionHeading('Availability')
   for (const item of availabilityInfo) {
     writeWrapped(`${item.label}: ${item.value}`, { fontSize: 9.3, lineHeight: 4.3, gapAfter: 0.6 })
+  }
+
+  // Featured End-to-End Projects (with WebP banners & clickable links)
+  if (featuredProjects.length > 0) {
+    writeSectionHeading('Featured End-to-End Projects')
+
+    // Render 2 side-by-side 16:9 project banners with clickable links
+    const bannerGap = 6
+    const bannerCols = Math.min(featuredProjects.length, 2)
+    const bannerW = (contentWidth - bannerGap * (bannerCols - 1)) / bannerCols
+    const bannerH = (bannerW * 9) / 16
+    ensureSpace(bannerH + 8)
+
+    for (let i = 0; i < bannerCols; i++) {
+      const project = featuredProjects[i]
+      const x = marginX + i * (bannerW + bannerGap)
+      const bannerPath = resolve(rootDir, 'public', project.banner)
+      try {
+        const imgBytes = readFileSync(bannerPath)
+        doc.addImage(imgBytes, 'WEBP', x, y, bannerW, bannerH, undefined, 'FAST')
+        doc.setDrawColor(208, 213, 221)
+        doc.setLineWidth(0.25)
+        doc.rect(x, y, bannerW, bannerH)
+        doc.link(x, y, bannerW, bannerH, { url: project.primaryLink })
+      } catch {
+        // Fallback silently if banner file is missing
+      }
+    }
+    y += bannerH + 5
+
+    for (const project of featuredProjects) {
+      ensureSpace(18)
+      writeWrapped(`${project.name} - ${project.subtitle} (${project.badge})`, {
+        fontSize: 10.5,
+        fontStyle: 'bold',
+        color: [17, 17, 17],
+        lineHeight: 4.8,
+        gapAfter: 0.4,
+      })
+      writeLink(project.primaryLink, project.primaryLink, { gapAfter: project.secondaryLinks?.length ? 0.3 : 1 })
+      for (const sec of project.secondaryLinks || []) {
+        writeLink(`${sec.label}: ${sec.url}`, sec.url, { gapAfter: 0.8 })
+      }
+      writeWrapped(project.summary, { fontSize: 9.4, lineHeight: 4.3, gapAfter: 1 })
+      if (project.metrics.length > 0) {
+        writeWrapped(`Key Metrics: ${project.metrics.join(' | ')}`, {
+          fontSize: 8.8,
+          fontStyle: 'bold',
+          color: [51, 65, 85],
+          lineHeight: 4.1,
+          gapAfter: 1,
+        })
+      }
+      for (const h of project.highlights) {
+        writeWrapped(`- ${h}`, { fontSize: 9.3, lineHeight: 4.3, indent: 2.5, gapAfter: 0.6 })
+      }
+      if (project.scopeNote) {
+        writeWrapped(project.scopeNote, {
+          fontSize: 8.4,
+          fontStyle: 'italic',
+          color: [82, 82, 91],
+          lineHeight: 3.9,
+          indent: 2.5,
+          gapAfter: 0.8,
+        })
+      }
+      if (project.techs.length > 0) {
+        writeWrapped(`Technologies: ${project.techs.join(', ')}`, {
+          fontSize: 8.8,
+          fontStyle: 'italic',
+          color: [68, 68, 68],
+          lineHeight: 4.1,
+          indent: 2.5,
+          gapAfter: 3,
+        })
+      }
+    }
   }
 
   // Work Experience

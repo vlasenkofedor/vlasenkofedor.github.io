@@ -3,6 +3,7 @@ import type {
   AvailabilityItem,
   SocialMediaItem,
   ContactItem,
+  FeaturedProjectItem,
   ExperienceItem,
   EducationItem,
   VolunteerItem,
@@ -83,6 +84,92 @@ const contactInfo: ContactItem[] = [
 
 const summaryInfo =
   "Senior Software Engineer, Software Architect, and CTO with 12+ years of professional software engineering experience building scalable backend architectures, high-load microservices, and web platforms using JavaScript, TypeScript, PHP, Go, and Rust. Passionate about system design, real-time media processing, blockchain tech, and applied AI systems. Extensive hands-on experience fine-tuning small language models (SLMs), building local LLM-powered static code analysis pipelines (synthetic analyzers, code property & dependency graphs), and orchestrating agentic workflows (OpenCode, Google Antigravity) across local and cloud environments. Software engineering has been both my profession and lifelong passion for over 20 years.";
+
+const featuredProjects: FeaturedProjectItem[] = [
+  {
+    name: "avto-ocr",
+    subtitle: "High-Performance Rust ALPR / Edge AI Platform",
+    badge: "End-to-End · Open Source",
+    banner: "projects/avto-ocr.webp",
+    bannerAlt: "avto-ocr — High-Performance Rust ALPR and Edge AI Platform",
+    primaryLink: "https://github.com/vlasenkofedor/avto-ocr",
+    primaryLinkLabel: "github.com/vlasenkofedor/avto-ocr",
+    primaryLinkIcon: "github",
+    summary:
+      "Native, CPU-optimized automatic license plate recognition service engineered in pure Rust (Tokio, Axum, ONNX Runtime, YOLO26n-pose, CCT-XS OCR) without Python or OpenCV runtime dependencies.",
+    metrics: [
+      "97.66% E2E exact match",
+      "99.59% OCR exact match",
+      "78.8 req/s · 60.22 ms p95",
+      "4.65 MiB ONNX · 25.98 MiB bin",
+    ],
+    highlights: [
+      "Achieved 97.66% end-to-end exact match on a 1,322-image Ukrainian hard-case benchmark and 99.59% OCR exact match on 2,419 unseen-plate samples.",
+      "Delivered 78.8 requests/sec at 4 concurrent clients with 60.22 ms p95 latency on AMD Ryzen 9 9950X, with a 4.65 MiB ONNX model footprint and 25.98 MiB native release binary.",
+      "Implemented multi-frame license plate tracking, temporal logit fusion, perspective correction, character normalization, and confidence-based rejection.",
+      "Built reproducible benchmark and dataset-integrity audits (image-level duplicate detection, plate-identity overlap, confidence intervals, failure attribution), HTTP reliability tests, concurrency benchmarks, and production-readiness criteria.",
+    ],
+    scopeNote:
+      "Scope: Ukrainian license plate recognition; Latin/EU-format support is implemented (real-world EU accuracy unvalidated). Long-duration soak testing, ARM hardware qualification, and event-level FAR validation remain ongoing.",
+    techs: [
+      "Rust",
+      "Tokio",
+      "Axum",
+      "ONNX Runtime",
+      "YOLO26n-pose",
+      "CCT-XS OCR",
+      "Edge AI",
+      "Computer Vision",
+    ],
+  },
+  {
+    name: "Cupboard",
+    subtitle: "Cloud 3D/2D Parametric Furniture CAD, CAM & AI Platform",
+    badge: "End-to-End · Production SaaS",
+    banner: "projects/cupboard.webp",
+    bannerAlt: "Cupboard — Cloud 3D Parametric Furniture CAD Constructor in Dark Theme",
+    primaryLink: "https://cupboard.website/",
+    primaryLinkLabel: "cupboard.website",
+    primaryLinkIcon: "globe",
+    secondaryLinks: [
+      {
+        label: "3D Constructor",
+        url: "https://cupboard.website/constructor",
+        icon: "arrow-up-right",
+      },
+    ],
+    summary:
+      "Full-cycle browser-based parametric furniture CAD/CAM SaaS (Idea · Visualization · Production Docs) combining a Three.js WebGL 3D constructor, 1:1 WebAR, industrial CNC post-processors, and a deterministic Rust + fine-tuned Qwen 3B AI architect.",
+    metrics: [
+      "1 mm 3D/2D WebGL CAD",
+      "1:1 WebAR (USDZ & GLB)",
+      "CNC (MPR · CIX · PGM · DXF)",
+      "Rust + Qwen 3B LoRA",
+    ],
+    highlights: [
+      "Engineered a Three.js WebGL 2.0 3D/2D parametric CAD constructor (Vue 3, Quasar, TypeScript) with a cascading LayoutGraph solver, 10 door kinematics, edge-banding view, and client-side 1:1 WebAR export (iOS Quick Look USDZ & Android WebXR GLB).",
+      "Built manufacturing engines: Web Worker 2D sheet nesting (up to 96.4% yield, grain & kerf aware), System 32 6-face drilling matrix (12 hole types), BOM/costing, 300 DPI print specs, and CNC/CAD exporters (Homag WoodWOP .mpr, Biesse .cix, SCM .pgm, DXF-CAM, Bazis, ViYarPro).",
+      "Architected a Rust (Actix-web, Tokio, SQLx, PostgreSQL, Redis) backend supporting multi-tenant B2B white-label showcases, embeddable iFrame widget, PayPro Global billing, HMAC-signed CRM webhooks, and Telegram/WhatsApp/Email notifications.",
+      "Designed an AI Architect pairing fine-tuned Qwen 3B LoRA (llama.cpp) and FastEmbed RAG with a deterministic Rust ConstraintEngine, SHA-256 idempotency, optimistic locking, and 5-language support (EN, UA, RU, DE, PL).",
+    ],
+    techs: [
+      "Vue 3",
+      "TypeScript",
+      "Quasar",
+      "Three.js",
+      "WebGL",
+      "WebAR",
+      "Rust",
+      "Actix-web",
+      "PostgreSQL",
+      "Redis",
+      "llama.cpp",
+      "FastEmbed",
+      "Web Workers",
+      "CNC / CAD",
+    ],
+  },
+];
 
 const experinceInfo: ExperienceItem[] = [
   {
@@ -227,10 +314,6 @@ const examples: ExampleItem[] = [
     link: "https://github.com/vlasenkofedor/wallet_generator",
   },
   {
-    title: "Cabinet designer (demo)",
-    link: "https://cupboard.website/constructor",
-  },
-  {
     title: "Joomla Admin Recovery Tool",
     link: "https://github.com/vlasenkofedor/Joomla_admin_login",
   },
@@ -274,6 +357,7 @@ const otherSkillInfo: string[] = [
   "Nginx & Load Balancing",
   "Network Protocols (TCP/IP, WebSockets, WebRTC)",
   "Ollama & llama.cpp",
+  "ONNX Runtime & Edge AI",
   "PostgreSQL & MySQL",
   "Git",
   "WebGL",
@@ -313,6 +397,7 @@ const resumeData: ResumeData = {
   socialMediaInfo,
   contactInfo,
   summaryInfo,
+  featuredProjects,
   experinceInfo,
   educationInfo,
   volunteerInfo,

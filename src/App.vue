@@ -42,6 +42,12 @@
         </div>
 
         <div class="row">
+          <div class="col-12">
+            <FeaturedProjects :projects="data.featuredProjects" />
+          </div>
+        </div>
+
+        <div class="row">
           <div class="col-lg-8">
             <Experience :experience-info="data.experinceInfo" /> <!-- data.ts keeps original key for backward compat -->
           </div>
@@ -76,6 +82,7 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import Intro from '@/components/Intro.vue'
 import Availability from '@/components/Availability.vue'
 import Summary from '@/components/Summary.vue'
+import FeaturedProjects from '@/components/FeaturedProjects.vue'
 import Education from '@/components/Education.vue'
 import Experience from '@/components/Experience.vue'
 import Language from '@/components/Language.vue'
@@ -132,6 +139,20 @@ async function exportPdf(): Promise<void> {
       import('html2canvas'),
       import('jspdf'),
     ])
+
+    // Ensure all images (including WebP project banners) are fully loaded and decoded before capture
+    const images = Array.from(el.querySelectorAll<HTMLImageElement>('img'))
+    await Promise.all(
+      images.map((img) => {
+        if (img.complete && img.naturalWidth > 0) {
+          return typeof img.decode === 'function' ? img.decode().catch(() => {}) : Promise.resolve()
+        }
+        return new Promise<void>((resolve) => {
+          img.addEventListener('load', () => resolve(), { once: true })
+          img.addEventListener('error', () => resolve(), { once: true })
+        })
+      }),
+    )
 
     const elRect = el.getBoundingClientRect()
 

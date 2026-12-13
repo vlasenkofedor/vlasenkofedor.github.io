@@ -42,6 +42,8 @@ function purgeCssPlugin() {
                 /^profile-/,
                 /^intro-/,
                 /^availability/,
+                /^featured-/,
+                /^project-/,
                 /^section-/,
                 /^timeline/,
                 /^tech-/,

@@ -70,12 +70,36 @@ export interface InterestItem {
   link?: string
 }
 
+export interface ProjectLink {
+  label: string
+  url: string
+  icon?: string
+}
+
+export interface FeaturedProjectItem {
+  name: string
+  subtitle: string
+  badge: string
+  banner: string
+  bannerAlt: string
+  primaryLink: string
+  primaryLinkLabel: string
+  primaryLinkIcon?: string
+  secondaryLinks?: ProjectLink[]
+  summary: string
+  metrics: string[]
+  highlights: string[]
+  scopeNote?: string
+  techs: string[]
+}
+
 export interface ResumeData {
   introInfo: IntroInfo
   availabilityInfo: AvailabilityItem[]
   socialMediaInfo: SocialMediaItem[]
   contactInfo: ContactItem[]
   summaryInfo: string
+  featuredProjects: FeaturedProjectItem[]
   experinceInfo: ExperienceItem[]
   educationInfo: EducationItem[]
   volunteerInfo: VolunteerItem[]
