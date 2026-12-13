@@ -1,6 +1,6 @@
 <template>
   <section class="mb-5">
-    <h3 class="section-title">Availability</h3>
+    <h3 class="section-title">{{ title }}</h3>
     <div class="availability-card">
       <dl class="availability-list">
         <div
@@ -22,7 +22,11 @@
 <script setup lang="ts">
 import type { AvailabilityItem } from '@/types/resume'
 
-defineProps<{
-  availabilityInfo: AvailabilityItem[]
-}>()
+withDefaults(
+  defineProps<{
+    availabilityInfo: AvailabilityItem[]
+    title?: string
+  }>(),
+  { title: 'Availability' },
+)
 </script>

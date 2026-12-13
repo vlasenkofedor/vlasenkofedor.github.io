@@ -1,6 +1,6 @@
 <template>
   <section class="mb-5 featured-projects-section">
-    <h3 class="section-title">Featured End-to-End Projects</h3>
+    <h3 class="section-title">{{ title }}</h3>
     <div class="featured-projects-grid">
       <article
         v-for="project in projects"
@@ -12,7 +12,7 @@
           :href="project.primaryLink"
           target="_blank"
           rel="noopener noreferrer"
-          :aria-label="`Open ${project.name}`"
+          :aria-label="`${openPrefix} ${project.name}`"
         >
           <img
             class="project-banner-img"
@@ -118,7 +118,15 @@
 import Icon from '@/components/Icon.vue'
 import type { FeaturedProjectItem } from '@/types/resume'
 
-defineProps<{
-  projects: FeaturedProjectItem[]
-}>()
+withDefaults(
+  defineProps<{
+    projects: FeaturedProjectItem[]
+    title?: string
+    openPrefix?: string
+  }>(),
+  {
+    title: 'Featured End-to-End Projects',
+    openPrefix: 'Open',
+  },
+)
 </script>

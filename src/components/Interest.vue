@@ -1,6 +1,6 @@
 <template>
   <section class="mb-5">
-    <h3 class="section-title-small">Interest</h3>
+    <h3 class="section-title-small">{{ title }}</h3>
     <ul class="right-list">
       <li v-for="(interest, index) in interestInfo" :key="index" class="right-list-item">
         <a
@@ -24,7 +24,11 @@
 <script setup lang="ts">
 import type { InterestItem } from '@/types/resume'
 
-defineProps<{
-  interestInfo: InterestItem[]
-}>()
+withDefaults(
+  defineProps<{
+    interestInfo: InterestItem[]
+    title?: string
+  }>(),
+  { title: 'Interest' },
+)
 </script>

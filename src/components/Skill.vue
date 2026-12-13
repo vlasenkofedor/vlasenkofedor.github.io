@@ -1,9 +1,9 @@
 <template>
   <section class="mb-5">
-    <h3 class="section-title">Skills</h3>
+    <h3 class="section-title">{{ title }}</h3>
     <div class="skills-wrapper">
       <div class="mb-3">
-        <b>Technical</b>
+        <b>{{ technicalLabel }}</b>
         <ul class="right-list mt-1">
           <li
             v-for="(skill, index) in skillInfo"
@@ -17,7 +17,7 @@
       </div>
 
       <div class="mb-3">
-        <b>Others</b>
+        <b>{{ othersLabel }}</b>
         <ul class="tech-list mt-2">
           <li
             v-for="(skill, index) in otherSkillInfo"
@@ -30,7 +30,7 @@
       </div>
 
       <div>
-        <b>Professional</b>
+        <b>{{ professionalLabel }}</b>
         <ul class="tech-list mt-2">
           <li
             v-for="(skill, index) in proSkillInfo"
@@ -48,9 +48,21 @@
 <script setup lang="ts">
 import type { SkillItem } from '@/types/resume'
 
-defineProps<{
-  skillInfo: SkillItem[]
-  otherSkillInfo: string[]
-  proSkillInfo: string[]
-}>()
+withDefaults(
+  defineProps<{
+    skillInfo: SkillItem[]
+    otherSkillInfo: string[]
+    proSkillInfo: string[]
+    title?: string
+    technicalLabel?: string
+    othersLabel?: string
+    professionalLabel?: string
+  }>(),
+  {
+    title: 'Skills',
+    technicalLabel: 'Technical',
+    othersLabel: 'Others',
+    professionalLabel: 'Professional',
+  },
+)
 </script>

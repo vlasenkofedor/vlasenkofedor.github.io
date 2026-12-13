@@ -1,6 +1,6 @@
 <template>
   <section class="mb-5">
-    <h3 class="section-title-small">Language</h3>
+    <h3 class="section-title-small">{{ title }}</h3>
     <ul class="right-list">
       <li v-for="(lang, index) in languageInfo" :key="index" class="right-list-item">
         <span>{{ lang.name }}</span>
@@ -13,7 +13,11 @@
 <script setup lang="ts">
 import type { LanguageItem } from '@/types/resume'
 
-defineProps<{
-  languageInfo: LanguageItem[]
-}>()
+withDefaults(
+  defineProps<{
+    languageInfo: LanguageItem[]
+    title?: string
+  }>(),
+  { title: 'Language' },
+)
 </script>

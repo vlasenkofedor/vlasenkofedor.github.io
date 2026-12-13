@@ -1,6 +1,6 @@
 <template>
   <section class="mb-5">
-    <h3 class="section-title">Education</h3>
+    <h3 class="section-title">{{ title }}</h3>
     <ul class="timeline">
       <li
         v-for="(education, index) in educationInfo"
@@ -20,7 +20,11 @@
 <script setup lang="ts">
 import type { EducationItem } from '@/types/resume'
 
-defineProps<{
-  educationInfo: EducationItem[]
-}>()
+withDefaults(
+  defineProps<{
+    educationInfo: EducationItem[]
+    title?: string
+  }>(),
+  { title: 'Education' },
+)
 </script>

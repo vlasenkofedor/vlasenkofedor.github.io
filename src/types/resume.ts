@@ -93,7 +93,37 @@ export interface FeaturedProjectItem {
   techs: string[]
 }
 
+export type Locale = 'en' | 'ua'
+
+export interface ResumeUiLabels {
+  availabilityTitle: string
+  summaryTitle: string
+  featuredProjectsTitle: string
+  workExperienceTitle: string
+  technologiesUsed: string
+  educationTitle: string
+  skillsTitle: string
+  skillsTechnical: string
+  skillsOthers: string
+  skillsProfessional: string
+  interestTitle: string
+  examplesTitle: string
+  languageTitle: string
+  volunteerTitle: string
+  exportPdfTitle: string
+  exportPdfAria: string
+  shareTitle: string
+  shareText: string
+  openProjectPrefix: string
+  switchLanguageTitle: string
+  switchLanguageAria: string
+  pdfFilename: string
+  pageTitle: string
+}
+
 export interface ResumeData {
+  locale: Locale
+  ui: ResumeUiLabels
   introInfo: IntroInfo
   availabilityInfo: AvailabilityItem[]
   socialMediaInfo: SocialMediaItem[]

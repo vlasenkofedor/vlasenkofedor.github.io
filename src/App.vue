@@ -2,10 +2,59 @@
   <main class="main-page text-center" ref="pageRef">
     <div class="main-page-inner mx-auto text-start bg-white shadow-lg position-relative">
       <div v-if="isExportVisible" class="action-buttons">
+        <a
+          class="action-btn flag-btn"
+          :href="targetLocalePath"
+          :title="data.ui.switchLanguageTitle"
+          :aria-label="data.ui.switchLanguageAria"
+          @click.exact.prevent="switchLocale"
+        >
+          <svg
+            v-if="currentLocale === 'en'"
+            class="flag-svg"
+            viewBox="0 0 32 32"
+            aria-hidden="true"
+          >
+            <rect width="32" height="16" y="0" fill="#0057B7" />
+            <rect width="32" height="16" y="16" fill="#FFD700" />
+          </svg>
+          <svg
+            v-else
+            class="flag-svg"
+            viewBox="0 0 32 32"
+            aria-hidden="true"
+          >
+            <rect width="32" height="32" fill="#FFFFFF" />
+            <rect width="32" height="2.46" y="0" fill="#B22234" />
+            <rect width="32" height="2.46" y="4.92" fill="#B22234" />
+            <rect width="32" height="2.46" y="9.85" fill="#B22234" />
+            <rect width="32" height="2.46" y="14.77" fill="#B22234" />
+            <rect width="32" height="2.46" y="19.69" fill="#B22234" />
+            <rect width="32" height="2.46" y="24.62" fill="#B22234" />
+            <rect width="32" height="2.46" y="29.54" fill="#B22234" />
+            <rect width="15" height="17.23" x="0" y="0" fill="#3C3B6E" />
+            <g fill="#FFFFFF">
+              <circle cx="3" cy="3" r="0.9" />
+              <circle cx="7.5" cy="3" r="0.9" />
+              <circle cx="12" cy="3" r="0.9" />
+              <circle cx="5.25" cy="6" r="0.9" />
+              <circle cx="9.75" cy="6" r="0.9" />
+              <circle cx="3" cy="9" r="0.9" />
+              <circle cx="7.5" cy="9" r="0.9" />
+              <circle cx="12" cy="9" r="0.9" />
+              <circle cx="5.25" cy="12" r="0.9" />
+              <circle cx="9.75" cy="12" r="0.9" />
+              <circle cx="3" cy="15" r="0.9" />
+              <circle cx="7.5" cy="15" r="0.9" />
+              <circle cx="12" cy="15" r="0.9" />
+            </g>
+          </svg>
+        </a>
+
         <button
           class="action-btn"
-          title="Export PDF"
-          aria-label="Export to PDF"
+          :title="data.ui.exportPdfTitle"
+          :aria-label="data.ui.exportPdfAria"
           @click="exportPdf"
         >
           <Icon name="file-arrow-down" size="22px" />
@@ -14,8 +63,8 @@
         <button
           v-if="isShareAvailable"
           class="action-btn"
-          title="Share resume"
-          aria-label="Share resume"
+          :title="data.ui.shareTitle"
+          :aria-label="data.ui.shareTitle"
           @click="shareResume"
         >
           <Icon name="share-nodes" size="22px" />
@@ -31,44 +80,77 @@
       <div class="p-5">
         <div class="row">
           <div class="col-12">
-            <Availability :availability-info="data.availabilityInfo" />
+            <Availability
+              :availability-info="data.availabilityInfo"
+              :title="data.ui.availabilityTitle"
+            />
           </div>
         </div>
 
         <div class="row">
           <div class="col-12">
-            <Summary :summary-info="data.summaryInfo" />
+            <Summary
+              :summary-info="data.summaryInfo"
+              :title="data.ui.summaryTitle"
+            />
           </div>
         </div>
 
         <div class="row">
           <div class="col-12">
-            <FeaturedProjects :projects="data.featuredProjects" />
+            <FeaturedProjects
+              :projects="data.featuredProjects"
+              :title="data.ui.featuredProjectsTitle"
+              :open-prefix="data.ui.openProjectPrefix"
+            />
           </div>
         </div>
 
         <div class="row">
           <div class="col-lg-8">
-            <Experience :experience-info="data.experinceInfo" /> <!-- data.ts keeps original key for backward compat -->
+            <Experience
+              :experience-info="data.experinceInfo"
+              :title="data.ui.workExperienceTitle"
+              :technologies-label="data.ui.technologiesUsed"
+            />
           </div>
           <div class="col-lg-4">
-            <Education :education-info="data.educationInfo" />
+            <Education
+              :education-info="data.educationInfo"
+              :title="data.ui.educationTitle"
+            />
             <Skill
               :skill-info="data.skillInfo"
               :other-skill-info="data.otherSkillInfo"
               :pro-skill-info="data.proSkillInfo"
+              :title="data.ui.skillsTitle"
+              :technical-label="data.ui.skillsTechnical"
+              :others-label="data.ui.skillsOthers"
+              :professional-label="data.ui.skillsProfessional"
             />
-            <Interest :interest-info="data.interestInfo" />
-            <Example :examples="data.examples" />
+            <Interest
+              :interest-info="data.interestInfo"
+              :title="data.ui.interestTitle"
+            />
+            <Example
+              :examples="data.examples"
+              :title="data.ui.examplesTitle"
+            />
           </div>
         </div>
 
         <div class="row">
           <div class="col-lg-4">
-            <Language :language-info="data.languageInfo" />
+            <Language
+              :language-info="data.languageInfo"
+              :title="data.ui.languageTitle"
+            />
           </div>
           <div class="col-lg-8">
-            <Volunteer :volunteer-info="data.volunteerInfo" />
+            <Volunteer
+              :volunteer-info="data.volunteerInfo"
+              :title="data.ui.volunteerTitle"
+            />
           </div>
         </div>
       </div>
@@ -77,7 +159,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 
 import Intro from '@/components/Intro.vue'
 import Availability from '@/components/Availability.vue'
@@ -92,7 +174,22 @@ import Volunteer from '@/components/Volunteer.vue'
 import Skill from '@/components/Skill.vue'
 import Icon from '@/components/Icon.vue'
 
-import data from '@/data'
+import type { Locale } from '@/types/resume'
+import { detectLocaleFromPath, getLocalePath, getResumeData } from '@/locale'
+
+const props = withDefaults(
+  defineProps<{
+    initialLocale?: Locale
+  }>(),
+  {
+    initialLocale: 'en',
+  },
+)
+
+const currentLocale = ref<Locale>(props.initialLocale)
+const data = computed(() => getResumeData(currentLocale.value))
+const targetLocale = computed<Locale>(() => (currentLocale.value === 'en' ? 'ua' : 'en'))
+const targetLocalePath = computed(() => getLocalePath(targetLocale.value))
 
 const pageRef = ref<HTMLElement | null>(null)
 const isExporting = ref(false)
@@ -100,20 +197,58 @@ const isShareAvailable = ref(false)
 
 const isExportVisible = computed(() => !isExporting.value)
 
-// Check Web Share API support after mount (SSR-safe, requires user gesture context)
+function syncDocumentMeta(locale: Locale): void {
+  if (typeof document === 'undefined') return
+  const resume = getResumeData(locale)
+  document.documentElement.lang = locale === 'ua' ? 'uk' : 'en'
+  document.title = resume.ui.pageTitle
+}
+
+function switchLocale(): void {
+  const next = targetLocale.value
+  const nextPath = getLocalePath(next)
+  currentLocale.value = next
+  syncDocumentMeta(next)
+  if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+    window.history.pushState({ locale: next }, '', nextPath)
+  }
+}
+
+function handlePopState(): void {
+  if (typeof window === 'undefined') return
+  const next = detectLocaleFromPath(window.location.pathname)
+  currentLocale.value = next
+  syncDocumentMeta(next)
+}
+
+// Check Web Share API support and sync browser navigation state after mount (SSR-safe)
 onMounted(() => {
+  const detected = detectLocaleFromPath(window.location.pathname)
+  if (detected !== currentLocale.value) {
+    currentLocale.value = detected
+  }
+  syncDocumentMeta(currentLocale.value)
+  window.addEventListener('popstate', handlePopState)
+
   isShareAvailable.value =
     typeof navigator.share === 'function' &&
     typeof navigator.canShare === 'function' &&
     navigator.canShare({ url: window.location.href })
 })
 
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('popstate', handlePopState)
+  }
+})
+
 async function shareResume(): Promise<void> {
+  const shareUrl = new URL(getLocalePath(currentLocale.value), window.location.origin).href
   try {
     await navigator.share({
-      title: 'Fedor Vlasenko — Senior Software Engineer | Software Architect | CTO',
-      text: 'Resume of Fedor Vlasenko',
-      url: window.location.href,
+      title: data.value.ui.pageTitle,
+      text: data.value.ui.shareText,
+      url: shareUrl,
     })
   } catch (error) {
     // User cancelled share or share failed — not an error worth logging
@@ -202,7 +337,7 @@ async function exportPdf(): Promise<void> {
       }
     }
 
-    pdf.save('CV_FedorVlasenko.pdf')
+    pdf.save(data.value.ui.pdfFilename)
   } catch (error) {
     console.error('PDF export failed:', error)
   } finally {
@@ -241,6 +376,7 @@ async function exportPdf(): Promise<void> {
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  text-decoration: none;
 }
 
 .action-btn:hover {
@@ -254,6 +390,18 @@ async function exportPdf(): Promise<void> {
 .action-btn:active {
   transform: scale(0.95);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.flag-btn {
+  padding: 0;
+  overflow: hidden;
+  border-width: 1.5px;
+}
+
+.flag-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 /* ─── Mobile specific: vertical stack in top right corner ─── */

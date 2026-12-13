@@ -1,10 +1,11 @@
-import { readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { jsPDF } from 'jspdf'
-import { render, resumeData } from '../dist-ssr/entry-server.js'
+import { render, resumeData, resumeDataUa } from '../dist-ssr/entry-server.js'
 
 const SITE_URL = 'https://vlasenkofedor.github.io/'
+const UA_SITE_URL = 'https://vlasenkofedor.github.io/ua/'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootDir = resolve(__dirname, '..')
@@ -85,7 +86,7 @@ function sanitizePdfText(str) {
 /**
  * Builds Schema.org JSON-LD graph directly from resumeData so SEO metadata stays in sync.
  */
-function buildJsonLd(data) {
+function buildJsonLd(data, pageUrl = SITE_URL, inLanguage = 'en-US') {
   const {
     introInfo,
     availabilityInfo,
@@ -133,15 +134,17 @@ function buildJsonLd(data) {
   const currentRole = experinceInfo[0]
   const imageUrl = new URL(introInfo.image, SITE_URL).href
 
+  const isUa = inLanguage.startsWith('uk')
   const person = {
     '@type': 'Person',
     '@id': `${SITE_URL}#person`,
     name: introInfo.name,
+    alternateName: isUa ? 'Fedor Vlasenko' : 'Федір Власенко',
     givenName,
     ...(familyName ? { familyName } : {}),
     jobTitle: introInfo.title,
     description: summaryInfo,
-    url: SITE_URL,
+    url: pageUrl,
     image: {
       '@type': 'ImageObject',
       url: imageUrl,
@@ -200,29 +203,47 @@ function buildJsonLd(data) {
     },
   }
 
+  const projectEntities = featuredProjects.map((project) => {
+    const isGitHub = project.primaryLink.includes('github.com')
+    return {
+      '@type': isGitHub ? 'SoftwareSourceCode' : 'WebApplication',
+      '@id': `${pageUrl}#project-${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      name: `${project.name} — ${project.subtitle}`,
+      description: project.summary,
+      url: project.primaryLink,
+      ...(isGitHub ? { codeRepository: project.primaryLink } : { applicationCategory: 'DesignApplication' }),
+      image: new URL(project.banner, SITE_URL).href,
+      author: { '@id': `${SITE_URL}#person` },
+      creator: { '@id': `${SITE_URL}#person` },
+      keywords: project.techs.join(', '),
+      inLanguage,
+    }
+  })
+
   return {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'ProfilePage',
-        '@id': `${SITE_URL}#webpage`,
-        url: SITE_URL,
-        name: `${introInfo.name} — ${introInfo.title} | Resume`,
+        '@id': `${pageUrl}#webpage`,
+        url: pageUrl,
+        name: `${introInfo.name} — ${introInfo.title} | ${isUa ? 'Резюме' : 'Resume'}`,
         description: summaryInfo,
         isPartOf: { '@id': `${SITE_URL}#website` },
         about: { '@id': `${SITE_URL}#person` },
         mainEntity: { '@id': `${SITE_URL}#person` },
-        inLanguage: 'en-US',
+        inLanguage,
       },
       {
         '@type': 'WebSite',
         '@id': `${SITE_URL}#website`,
         url: SITE_URL,
-        name: `${introInfo.name} Resume`,
+        name: `${introInfo.name} ${isUa ? 'Резюме' : 'Resume'}`,
         publisher: { '@id': `${SITE_URL}#person` },
-        inLanguage: 'en-US',
+        inLanguage,
       },
       person,
+      ...projectEntities,
     ],
   }
 }
@@ -357,24 +378,60 @@ function buildCvMd(data) {
 }
 
 /**
- * Generates LLM-friendly summary and alternative format links at /llms.txt.
+ * Generates LLM-friendly summary and alternative format links at /llms.txt and /ua/llms.txt.
  */
-function buildLlmsTxt(data) {
+function buildLlmsTxt(data, locale = 'en') {
   const { introInfo, contactInfo, socialMediaInfo, summaryInfo } = data
+  const isUa = locale === 'ua'
+  const baseUrl = isUa ? UA_SITE_URL : SITE_URL
+
+  if (isUa) {
+    return [
+      `# ${introInfo.name} — ${introInfo.title}`,
+      '',
+      `> ${summaryInfo}`,
+      '',
+      `- **Локація:** ${introInfo.location}`,
+      `- **Вебсайт (UA):** ${UA_SITE_URL}`,
+      `- **Вебсайт (EN):** ${SITE_URL}`,
+      `- **Контакти:** ${contactInfo.map((c) => `${c.context} (${c.link})`).join(' | ')}`,
+      `- **Профілі:** ${socialMediaInfo.map((s) => `[${s.displayName}](${s.link})`).join(' | ')}`,
+      '',
+      '## Альтернативні формати резюме',
+      '',
+      `- [HTML резюме (Українська)](${UA_SITE_URL})`,
+      `- [HTML Resume (English)](${SITE_URL})`,
+      `- [LLM-формат українською (${UA_SITE_URL}llms.txt)](${UA_SITE_URL}llms.txt)`,
+      `- [LLM-friendly English (${SITE_URL}llms.txt)](${SITE_URL}llms.txt)`,
+      `- [JSON Resume UA (${UA_SITE_URL}resume.json)](${UA_SITE_URL}resume.json)`,
+      `- [Markdown резюме UA (${UA_SITE_URL}resume.md)](${UA_SITE_URL}resume.md)`,
+      `- [Markdown резюме UA Alias (${UA_SITE_URL}cv.md)](${UA_SITE_URL}cv.md)`,
+      `- [Plain Text / ATS UA (${UA_SITE_URL}cv.txt)](${UA_SITE_URL}cv.txt)`,
+      `- [PDF Resume (${SITE_URL}resume.pdf)](${SITE_URL}resume.pdf)`,
+      `- [PDF Resume Alias (${SITE_URL}cv.pdf)](${SITE_URL}cv.pdf)`,
+      '',
+      ...buildMarkdownSections(data),
+    ].join('\n')
+  }
+
   return [
     `# ${introInfo.name} — ${introInfo.title}`,
     '',
     `> ${summaryInfo}`,
     '',
     `- **Location:** ${introInfo.location}`,
-    `- **Website:** ${SITE_URL}`,
+    `- **Website (EN):** ${baseUrl}`,
+    `- **Website (UA):** ${UA_SITE_URL}`,
     `- **Contacts:** ${contactInfo.map((c) => `${c.context} (${c.link})`).join(' | ')}`,
     `- **Profiles:** ${socialMediaInfo.map((s) => `[${s.displayName}](${s.link})`).join(' | ')}`,
     '',
     '## Alternative Resume Formats',
     '',
-    `- [HTML Resume](${SITE_URL})`,
+    `- [HTML Resume (English)](${SITE_URL})`,
+    `- [HTML Resume (Ukrainian / Українська)](${UA_SITE_URL})`,
+    `- [LLM-friendly Ukrainian (${UA_SITE_URL}llms.txt)](${UA_SITE_URL}llms.txt)`,
     `- [JSON Resume (${SITE_URL}resume.json)](${SITE_URL}resume.json)`,
+    `- [JSON Resume Ukrainian (${UA_SITE_URL}resume.json)](${UA_SITE_URL}resume.json)`,
     `- [Markdown Resume (${SITE_URL}resume.md)](${SITE_URL}resume.md)`,
     `- [Markdown Resume Alias (${SITE_URL}cv.md)](${SITE_URL}cv.md)`,
     `- [Plain Text / ATS Resume (${SITE_URL}cv.txt)](${SITE_URL}cv.txt)`,
@@ -943,30 +1000,138 @@ function buildCvPdf(data) {
 
 async function run() {
   try {
-    const appHtml = await render()
     const indexPath = resolve(distDir, 'index.html')
-    let html = readFileSync(indexPath, 'utf8')
+    const baseTemplate = readFileSync(indexPath, 'utf8')
 
     const appMountRegex = /<div id=["']?app["']?><\/div>/
-    if (!appMountRegex.test(html)) {
+    const jsonLdRegex = /<script type=["']?application\/ld\+json["']?[^>]*>[\s\S]*?<\/script>/
+
+    if (!appMountRegex.test(baseTemplate)) {
       throw new Error('Could not find <div id="app"></div> placeholder in dist/index.html')
     }
-    html = html.replace(appMountRegex, () => `<div id="app">${appHtml}</div>`)
-
-    const jsonLd = JSON.stringify(buildJsonLd(resumeData)).replace(/<\//g, '<\\/')
-    const jsonLdRegex = /<script type=["']?application\/ld\+json["']?[^>]*>[\s\S]*?<\/script>/
-    if (!jsonLdRegex.test(html)) {
+    if (!jsonLdRegex.test(baseTemplate)) {
       throw new Error('Could not find JSON-LD script block in dist/index.html')
     }
-    html = html.replace(jsonLdRegex, () => `<script type="application/ld+json">${jsonLd}</script>`)
 
-    writeFileSync(indexPath, html, 'utf8')
+    // 1. Pre-render English (/)
+    const appHtmlEn = await render('en')
+    const jsonLdEn = JSON.stringify(buildJsonLd(resumeData, SITE_URL, 'en-US')).replace(/<\//g, '<\\/')
+    let htmlEn = baseTemplate.replace(appMountRegex, () => `<div id="app">${appHtmlEn}</div>`)
+    htmlEn = htmlEn.replace(jsonLdRegex, () => `<script type="application/ld+json">${jsonLdEn}</script>`)
+    writeFileSync(indexPath, htmlEn, 'utf8')
 
-    const llmsTxt = buildLlmsTxt(resumeData)
+    // 2. Pre-render Ukrainian (/ua/index.html)
+    const appHtmlUa = await render('ua')
+    const jsonLdUa = JSON.stringify(buildJsonLd(resumeDataUa, UA_SITE_URL, 'uk-UA')).replace(/<\//g, '<\\/')
+    const uaDesc =
+      'Резюме Федора Власенка — Senior Software Engineer, Software Architect та CTO з 12+ роками досвіду в JavaScript, TypeScript, Node.js, PHP, Go та Rust. Проєкти avto-ocr (Rust ALPR / Edge AI) та Cupboard (3D CAD/CAM SaaS). Готовий до віддаленої роботи вже зараз.'
+    const uaKeywords =
+      'Федір Власенко, резюме, Senior Software Engineer, Software Architect, CTO, Technical Lead, JavaScript, TypeScript, Node.js, Vue.js, Go, Rust, PHP, avto-ocr, ALPR, ONNX Runtime, Edge AI, Cupboard, Three.js, WebGL, WebAR, CAD, ЧПУ, мікросервіси, блокчейн, TRON, WebRTC, LLM, AI інтеграція, Київ, Україна, віддалена робота'
+    let htmlUa = baseTemplate
+      .replace(/<html lang=["']?en["']?/, '<html lang="uk"')
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${resumeDataUa.ui.pageTitle}</title>`)
+      .replace(
+        /<meta name=["']?description["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<meta name="description" content="${uaDesc}">`,
+      )
+      .replace(
+        /<meta name=["']?keywords["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<meta name="keywords" content="${uaKeywords}">`,
+      )
+      .replace(
+        /<meta name=["']?author["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        '<meta name="author" content="Федір Власенко">',
+      )
+      .replace(
+        /<link rel=["']?canonical["']? href=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<link rel="canonical" href="${UA_SITE_URL}">`,
+      )
+      .replace(
+        /<link rel=["']?alternate["']? type=["']?text\/markdown["']? href=(?:["']https:\/\/vlasenkofedor\.github\.io\/llms\.txt["']|https:\/\/vlasenkofedor\.github\.io\/llms\.txt) title=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<link rel="alternate" type="text/markdown" href="${UA_SITE_URL}llms.txt" title="LLM-дружнє резюме українською (Markdown)">`,
+      )
+      .replace(
+        /<link rel=["']?alternate["']? type=["']?application\/json["']? href=(?:["']https:\/\/vlasenkofedor\.github\.io\/resume\.json["']|https:\/\/vlasenkofedor\.github\.io\/resume\.json) title=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<link rel="alternate" type="application/json" href="${UA_SITE_URL}resume.json" title="Резюме у форматі JSON Resume (UA)">`,
+      )
+      .replace(
+        /<link rel=["']?alternate["']? type=["']?text\/markdown["']? href=(?:["']https:\/\/vlasenkofedor\.github\.io\/resume\.md["']|https:\/\/vlasenkofedor\.github\.io\/resume\.md) title=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<link rel="alternate" type="text/markdown" href="${UA_SITE_URL}resume.md" title="Резюме у форматі Markdown (UA)">`,
+      )
+      .replace(
+        /<link rel=["']?alternate["']? type=["']?text\/markdown["']? href=(?:["']https:\/\/vlasenkofedor\.github\.io\/cv\.md["']|https:\/\/vlasenkofedor\.github\.io\/cv\.md) title=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<link rel="alternate" type="text/markdown" href="${UA_SITE_URL}cv.md" title="Резюме у форматі Markdown (CV UA)">`,
+      )
+      .replace(
+        /<link rel=["']?alternate["']? type=["']?text\/plain["']? href=(?:["']https:\/\/vlasenkofedor\.github\.io\/cv\.txt["']|https:\/\/vlasenkofedor\.github\.io\/cv\.txt) title=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<link rel="alternate" type="text/plain" href="${UA_SITE_URL}cv.txt" title="Резюме у текстовому форматі (ATS UA)">`,
+      )
+      .replace(
+        /<meta property=["']?og:site_name["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        '<meta property="og:site_name" content="Федір Власенко — Резюме">',
+      )
+      .replace(
+        /<meta property=["']?og:title["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<meta property="og:title" content="${resumeDataUa.ui.pageTitle}">`,
+      )
+      .replace(
+        /<meta property=["']?og:description["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<meta property="og:description" content="${uaDesc}">`,
+      )
+      .replace(
+        /<meta property=["']?og:url["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<meta property="og:url" content="${UA_SITE_URL}">`,
+      )
+      .replace(
+        /<meta property=["']?og:image:alt["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        '<meta property="og:image:alt" content="Федір Власенко — Senior Software Engineer, Software Architect та CTO">',
+      )
+      .replace(
+        /<meta property=["']?og:locale["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        '<meta property="og:locale" content="uk_UA">',
+      )
+      .replace(
+        /<meta property=["']?og:locale:alternate["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        '<meta property="og:locale:alternate" content="en_US">',
+      )
+      .replace(
+        /<meta property=["']?profile:first_name["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        '<meta property="profile:first_name" content="Федір">',
+      )
+      .replace(
+        /<meta property=["']?profile:last_name["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        '<meta property="profile:last_name" content="Власенко">',
+      )
+      .replace(
+        /<meta name=["']?twitter:title["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<meta name="twitter:title" content="${resumeDataUa.ui.pageTitle}">`,
+      )
+      .replace(
+        /<meta name=["']?twitter:description["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        `<meta name="twitter:description" content="${uaDesc}">`,
+      )
+      .replace(
+        /<meta name=["']?twitter:image:alt["']? content=(?:["'][^"']*["']|[^\s>]+)\s*\/?>/,
+        '<meta name="twitter:image:alt" content="Фото Федора Власенка">',
+      )
+      .replace(appMountRegex, () => `<div id="app">${appHtmlUa}</div>`)
+      .replace(jsonLdRegex, () => `<script type="application/ld+json">${jsonLdUa}</script>`)
+
+    const uaDistDir = resolve(distDir, 'ua')
+    mkdirSync(uaDistDir, { recursive: true })
+    writeFileSync(resolve(uaDistDir, 'index.html'), htmlUa, 'utf8')
+
+    // 3. Generate EN & UA machine-readable artifacts
+    const llmsTxt = buildLlmsTxt(resumeData, 'en')
     const cvMd = buildCvMd(resumeData)
     const cvTxt = buildCvTxt(resumeData)
     const cvPdf = buildCvPdf(resumeData)
     const resumeJson = JSON.stringify(buildResumeJson(resumeData), null, 2) + '\n'
+
+    const llmsTxtUa = buildLlmsTxt(resumeDataUa, 'ua')
+    const cvMdUa = buildCvMd(resumeDataUa)
+    const cvTxtUa = buildCvTxt(resumeDataUa)
+    const resumeJsonUa = JSON.stringify(buildResumeJson(resumeDataUa), null, 2) + '\n'
 
     writeFileSync(resolve(distDir, 'llms.txt'), llmsTxt, 'utf8')
     writeFileSync(resolve(distDir, 'cv.md'), cvMd, 'utf8')
@@ -976,8 +1141,14 @@ async function run() {
     writeFileSync(resolve(distDir, 'resume.pdf'), cvPdf)
     writeFileSync(resolve(distDir, 'resume.json'), resumeJson, 'utf8')
 
+    writeFileSync(resolve(uaDistDir, 'llms.txt'), llmsTxtUa, 'utf8')
+    writeFileSync(resolve(uaDistDir, 'cv.md'), cvMdUa, 'utf8')
+    writeFileSync(resolve(uaDistDir, 'resume.md'), cvMdUa, 'utf8')
+    writeFileSync(resolve(uaDistDir, 'cv.txt'), cvTxtUa, 'utf8')
+    writeFileSync(resolve(uaDistDir, 'resume.json'), resumeJsonUa, 'utf8')
+
     console.log(
-      `[prerender] Built dist/index.html (${Buffer.byteLength(html, 'utf8')} B), dist/llms.txt (${Buffer.byteLength(llmsTxt, 'utf8')} B), dist/resume.json (${Buffer.byteLength(resumeJson, 'utf8')} B), dist/cv.md & resume.md (${Buffer.byteLength(cvMd, 'utf8')} B), dist/cv.txt (${Buffer.byteLength(cvTxt, 'utf8')} B), dist/cv.pdf & resume.pdf (${cvPdf.byteLength} B)`,
+      `[prerender] Built dist/index.html (${Buffer.byteLength(htmlEn, 'utf8')} B), dist/ua/index.html (${Buffer.byteLength(htmlUa, 'utf8')} B), dist/llms.txt (${Buffer.byteLength(llmsTxt, 'utf8')} B), dist/ua/llms.txt (${Buffer.byteLength(llmsTxtUa, 'utf8')} B), dist/resume.json (${Buffer.byteLength(resumeJson, 'utf8')} B), dist/cv.md & resume.md (${Buffer.byteLength(cvMd, 'utf8')} B), dist/cv.txt (${Buffer.byteLength(cvTxt, 'utf8')} B), dist/cv.pdf & resume.pdf (${cvPdf.byteLength} B)`,
     )
   } finally {
     rmSync(ssrDir, { recursive: true, force: true })

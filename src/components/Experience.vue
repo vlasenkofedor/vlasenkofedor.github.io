@@ -1,6 +1,6 @@
 <template>
   <section class="mb-5">
-    <h3 class="section-title">Work Experience</h3>
+    <h3 class="section-title">{{ title }}</h3>
     <ul class="timeline">
       <li
         v-for="(exp, index) in experienceInfo"
@@ -16,7 +16,7 @@
         <span>{{ exp.duration }}</span>
         <p v-if="exp.description" class="mt-2" v-html="exp.description" />
         <div v-if="exp.techs.length > 0">
-          <span class="bold">Technologies used:</span>
+          <span class="bold">{{ technologiesLabel }}</span>
           <ul class="tech-list pt-2">
             <li v-for="(tech, techIndex) in exp.techs" :key="techIndex" class="tech-list-item">
               <span class="badge bg-secondary badge-pill p-2">{{ tech }}</span>
@@ -31,7 +31,15 @@
 <script setup lang="ts">
 import type { ExperienceItem } from '@/types/resume'
 
-defineProps<{
-  experienceInfo: ExperienceItem[]
-}>()
+withDefaults(
+  defineProps<{
+    experienceInfo: ExperienceItem[]
+    title?: string
+    technologiesLabel?: string
+  }>(),
+  {
+    title: 'Work Experience',
+    technologiesLabel: 'Technologies used:',
+  },
+)
 </script>

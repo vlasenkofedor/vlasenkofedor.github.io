@@ -1,4 +1,5 @@
 import type {
+  ResumeUiLabels,
   IntroInfo,
   AvailabilityItem,
   SocialMediaItem,
@@ -391,7 +392,35 @@ const interestInfo: InterestItem[] = [
   },
 ];
 
+const uiLabels: ResumeUiLabels = {
+  availabilityTitle: "Availability",
+  summaryTitle: "Summary",
+  featuredProjectsTitle: "Featured End-to-End Projects",
+  workExperienceTitle: "Work Experience",
+  technologiesUsed: "Technologies used:",
+  educationTitle: "Education",
+  skillsTitle: "Skills",
+  skillsTechnical: "Technical",
+  skillsOthers: "Others",
+  skillsProfessional: "Professional",
+  interestTitle: "Interest",
+  examplesTitle: "Code examples",
+  languageTitle: "Language",
+  volunteerTitle: "Volunteer Experience",
+  exportPdfTitle: "Export PDF",
+  exportPdfAria: "Export to PDF",
+  shareTitle: "Share resume",
+  shareText: "Resume of Fedor Vlasenko",
+  openProjectPrefix: "Open",
+  switchLanguageTitle: "Українська версія",
+  switchLanguageAria: "Switch to Ukrainian version",
+  pdfFilename: "CV_FedorVlasenko.pdf",
+  pageTitle: "Fedor Vlasenko — Senior Software Engineer | Software Architect | CTO",
+};
+
 const resumeData: ResumeData = {
+  locale: "en",
+  ui: uiLabels,
   introInfo,
   availabilityInfo,
   socialMediaInfo,

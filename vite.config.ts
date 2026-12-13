@@ -51,6 +51,7 @@ function purgeCssPlugin() {
                 /^progress/,
                 /^right-/,
                 /^action-/,
+                /^flag-/,
               ],
             },
           })
